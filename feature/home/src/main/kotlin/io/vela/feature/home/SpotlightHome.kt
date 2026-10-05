@@ -38,6 +38,9 @@ import io.vela.core.ui.components.color
 import io.vela.core.ui.image.VelaImage
 import io.vela.core.ui.image.artworkModel
 import io.vela.core.ui.theme.VelaTheme
+import io.vela.core.ui.components.focusBleed
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 
 /**
  * Console-style Home: the focused game owns the screen. Its scene is the background (hero
@@ -57,8 +60,19 @@ fun SpotlightHome(
     val games = remember(state) { state.spotlightGames() }
     val focusedGame = spotlight?.gameId?.let { id -> games.firstOrNull { it.id.value == id } }
     val prefetch = rememberBackdropPrefetch()
+    val appSuggestions by viewModel.appSuggestions.collectAsStateWithLifecycle()
+    val quickApps = remember(state, appSuggestions) { if (state.showsQuickApps) quickAppItems(state, appSuggestions, viewModel) else emptyList() }
+    val showsChips = (state.showsPlatforms && state.platforms.isNotEmpty()) || quickApps.isNotEmpty()
 
-    Column(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val dimens = VelaTheme.dimens
+        // On a phone the chip row would leave the title no room: the covers give up a few dp
+        // first, so the hero keeps at least one line.
+        val chipRowHeight = if (showsChips) 64.dp else 0.dp
+        val railChrome = focusBleed() * 2 + 6.dp
+        val roomForCovers = maxHeight - chipRowHeight - HeroMinHeight - railChrome
+        val coverWidth = minOf(dimens.cardWidth * 0.9f, roomForCovers * dimens.boxArtAspect).coerceAtLeast(dimens.cardWidth * 0.6f)
+    Column(Modifier.fillMaxSize()) {
         // Title area takes whatever the rows leave; on short screens it drops to one line.
         BoxWithConstraints(
             Modifier
@@ -67,6 +81,8 @@ fun SpotlightHome(
                 .padding(horizontal = VelaTheme.dimens.screenPadding),
         ) {
             val roomy = maxHeight >= 150.dp
+            // Below this only the title fits; the facts line would push it under the tabs.
+            val short = maxHeight < 84.dp
             // Room left for the 8 dp gap, the facts line and the 10 dp bottom padding.
             val logoHeight = (maxHeight - 48.dp).coerceIn(40.dp, 120.dp)
             AnimatedContent(
@@ -102,16 +118,18 @@ fun SpotlightHome(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    // Plain facts under the title, read over the artwork: the hint bar already says
-                    // what A and X do, so the hero carries only the game.
-                    Text(
-                        metaLine(s?.subtitle ?: "Pick up where you left off"),
-                        style = VelaTheme.typography.body.copy(shadow = TitleShadow),
-                        color = colors.onBackground.copy(alpha = 0.9f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (!short) {
+                        Spacer(Modifier.height(8.dp))
+                        // Plain facts under the title, read over the artwork: the hint bar already says
+                        // what A and X do, so the hero carries only the game.
+                        Text(
+                            metaLine(s?.subtitle ?: "Pick up where you left off"),
+                            style = VelaTheme.typography.body.copy(shadow = TitleShadow),
+                            color = colors.onBackground.copy(alpha = 0.9f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -124,7 +142,7 @@ fun SpotlightHome(
                         game = game,
                         accent = accent,
                         // The covers are the stars of this Home: larger than on any rail.
-                        width = VelaTheme.dimens.cardWidth * 0.9f,
+                        width = coverWidth,
                         onClick = { viewModel.launch(game) },
                         onLongPress = { viewModel.openMenu(game) },
                         onFocused = {
@@ -138,24 +156,31 @@ fun SpotlightHome(
                 }
             }
         }
-        if (state.showsPlatforms && state.platforms.isNotEmpty()) {
+        if (showsChips) {
             Spacer(Modifier.height(4.dp))
-            Rail("", autoFocus = games.isEmpty(), memory = memory) {
-                rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
-                    PlatformChip(
-                        shortName = entry.platform.shortName,
-                        count = entry.gameCount,
-                        accent = entry.platform.color(),
-                        icon = entry.iconPath,
-                        onClick = { navigation.openPlatform(entry.id) },
-                        onFocused = { viewModel.spotlightPlatform(entry) },
-                    )
+            Rail("", autoFocus = games.isEmpty(), memory = memory, compact = true) {
+                if (state.showsPlatforms) {
+                    rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
+                        PlatformChip(
+                            shortName = entry.platform.shortName,
+                            count = entry.gameCount,
+                            accent = entry.platform.color(),
+                            icon = entry.iconPath,
+                            onClick = { navigation.openPlatform(entry.id) },
+                            onFocused = { viewModel.spotlightPlatform(entry) },
+                        )
+                    }
                 }
+                quickAppChips(quickApps, memory)
             }
         }
         Spacer(Modifier.height(6.dp))
     }
+    }
 }
+
+/** One display line plus its bottom padding: the least the hero can live with. */
+private val HeroMinHeight = 60.dp
 
 private val TitleShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), blurRadius = 14f)
 

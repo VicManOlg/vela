@@ -51,6 +51,8 @@ import io.vela.core.ui.components.color
 import io.vela.core.ui.components.focusBleed
 import io.vela.core.ui.components.rememberAutoFocus
 import io.vela.core.ui.theme.VelaTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import kotlin.math.abs
 
 /**
@@ -70,6 +72,8 @@ fun CarouselHome(
     val colors = VelaTheme.colors
     val motion = VelaTheme.motion
     val games = remember(state) { state.gamesInOrder(40) }
+    val appSuggestions by viewModel.appSuggestions.collectAsStateWithLifecycle()
+    val quickApps = remember(state, appSuggestions) { if (state.showsQuickApps) quickAppItems(state, appSuggestions, viewModel) else emptyList() }
     val focusedGame = spotlight?.gameId?.let { id -> games.firstOrNull { it.id.value == id } }
     val rowState = rememberLazyListState()
     val memory = rememberFocusMemory()
@@ -147,22 +151,25 @@ fun CarouselHome(
             }
         }
         Spacer(Modifier.height(12.dp))
-        if (state.showsPlatforms && state.platforms.isNotEmpty()) {
+        if ((state.showsPlatforms && state.platforms.isNotEmpty()) || quickApps.isNotEmpty()) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(),
                 contentPadding = PaddingValues(horizontal = VelaTheme.dimens.screenPadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
-                    PlatformChip(
-                        shortName = entry.platform.shortName,
-                        count = entry.gameCount,
-                        accent = entry.platform.color(),
-                        icon = entry.iconPath,
-                        onClick = { navigation.openPlatform(entry.id) },
-                        onFocused = { viewModel.spotlightPlatform(entry) },
-                    )
+                if (state.showsPlatforms) {
+                    rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
+                        PlatformChip(
+                            shortName = entry.platform.shortName,
+                            count = entry.gameCount,
+                            accent = entry.platform.color(),
+                            icon = entry.iconPath,
+                            onClick = { navigation.openPlatform(entry.id) },
+                            onFocused = { viewModel.spotlightPlatform(entry) },
+                        )
+                    }
                 }
+                quickAppChips(quickApps, memory)
             }
             Spacer(Modifier.height(10.dp))
         }

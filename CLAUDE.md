@@ -56,6 +56,10 @@ first, touch supported everywhere. Public repo: https://github.com/VicManOlg/vel
 - Covers fly between screens with `Modifier.sharedCover(gameId, shape)` (no-op without the
   `SharedTransitionLayout` in `VelaApp`). Only one element per game per screen: row thumbnails
   and hero scenes never take it. Inside `AnimatedContent`, wrap `aspectRatio` children in a Box.
+- Quick apps (utilities pinned to Home) are rows of the `android_apps` platform, never a settings
+  list. Every Home layout shows them through `quickAppItems` (chips, round buttons, ghost tiles)
+  and keeps them out of its game lists; adding, removing and the icons go through the shared
+  `AppPickerDialog`, used by Home, the Android screen and Settings alike.
 - Touch-only targets (hints, dialog scrims, tappable labels) get `focusProperties { canFocus = false }`:
   outside touch mode a plain `clickable` becomes focusable and focus disappears into it.
 - Keyboard letter shortcuts (X/Y/Q/E) exist only in debuggable builds.

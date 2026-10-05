@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vela.core.data.repository.LibraryRepository
+import io.vela.core.data.repository.AppsRepository
+import io.vela.core.model.AppEntry
 import io.vela.core.data.repository.PlatformEntry
 import io.vela.core.data.repository.ScrapeRepository
 import io.vela.core.data.system.HomeAppRole
@@ -56,8 +58,31 @@ class SettingsViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val scrape: ScrapeRepository,
     private val play: PlayGame,
+    private val apps: AppsRepository,
     val themes: ThemeRepository,
 ) : ViewModel() {
+
+    /** Section being edited and the installed apps while an app picker is open, null otherwise. */
+    data class AppPicker(val mode: PlatformId, val entries: List<AppEntry>)
+
+    private val _appPicker = MutableStateFlow<AppPicker?>(null)
+    val appPicker: StateFlow<AppPicker?> = _appPicker.asStateFlow()
+
+    fun openAppPicker(asGames: Boolean) = viewModelScope.launch {
+        _appPicker.value = AppPicker(if (asGames) PlatformId.ANDROID else PlatformId.ANDROID_APPS, apps.installedApps())
+    }
+
+    fun closeAppPicker() { _appPicker.value = null }
+
+    fun toggleApp(entry: AppEntry) = viewModelScope.launch {
+        val mode = _appPicker.value?.mode ?: return@launch
+        when {
+            entry.shownAs == mode -> apps.remove(entry.app.packageName)
+            mode == PlatformId.ANDROID -> apps.addAsGame(entry.app.packageName)
+            else -> apps.addAsApp(entry.app.packageName)
+        }
+        _appPicker.value = AppPicker(mode, apps.installedApps())
+    }
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settingsRepository.loaded)

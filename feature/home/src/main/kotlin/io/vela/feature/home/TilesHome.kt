@@ -45,6 +45,8 @@ import io.vela.core.ui.components.velaFocusable
 import io.vela.core.ui.image.VelaImage
 import io.vela.core.ui.image.artworkModel
 import io.vela.core.ui.theme.VelaTheme
+import io.vela.core.ui.image.appIconModel
+import androidx.compose.material.icons.rounded.Add
 
 /**
  * Hybrid-handheld style Home: one centred row of large square tiles with the focused title
@@ -105,6 +107,13 @@ fun TilesHome(
                 rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
                     RoundButton(label = entry.platform.shortName, accent = entry.platform.color(), icon = entry.iconPath, onClick = { navigation.openPlatform(entry.id) }, onFocused = { viewModel.spotlightPlatform(entry) })
                 }
+            }
+            if (state.showsQuickApps) {
+                val appBlue = Color(QuickAppsAccent)
+                rememberedItems(memory, state.quickApps, key = { "app:${it.id.value}" }) { app ->
+                    RoundButton(label = app.title, accent = appBlue, icon = app.packageName?.let(::appIconModel), onClick = { viewModel.launch(app) }, onFocused = { viewModel.spotlightGame(app) })
+                }
+                item("apps:add") { RoundButton(if (state.quickApps.isEmpty()) "Add apps" else "Apps", appBlue, vector = Icons.Rounded.Add, onClick = viewModel::openAppPicker) }
             }
             item("library") { RoundButton("Library", colors.accent, vector = Icons.Rounded.Apps, onClick = navigation.openLibrary) }
             item("collections") { RoundButton("Collections", colors.accentSecondary, vector = Icons.Rounded.CollectionsBookmark, onClick = navigation.openCollections) }

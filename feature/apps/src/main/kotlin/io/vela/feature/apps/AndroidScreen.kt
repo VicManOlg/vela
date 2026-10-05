@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +27,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.vela.core.data.repository.AppEntry
+import io.vela.core.model.AppEntry
 import io.vela.core.data.repository.AppsRepository
 import io.vela.core.data.usecase.GameActions
 import io.vela.core.data.usecase.GameMenuController
@@ -46,10 +42,9 @@ import androidx.compose.foundation.focusGroup
 import io.vela.core.ui.components.GameCard
 import io.vela.core.ui.components.GameMenuEvents
 import io.vela.core.ui.components.GameMenuHost
-import io.vela.core.ui.components.MenuOption
+import io.vela.core.ui.components.AppPickerDialog
 import io.vela.core.ui.components.Rail
 import io.vela.core.ui.components.VelaButton
-import io.vela.core.ui.components.VelaMenuDialog
 import io.vela.core.ui.input.GamepadButton
 import io.vela.core.ui.input.GamepadHandler
 import io.vela.core.ui.theme.VelaTheme
@@ -187,32 +182,7 @@ fun AndroidScreen(
     }
 
     state.picker?.let { entries ->
-        val asGames = state.pickerMode == PlatformId.ANDROID
-        VelaMenuDialog(
-            title = if (asGames) "Choose games" else "Choose apps",
-            subtitle = "Select to add, select again to remove",
-            options = entries.map { e ->
-                val shownHere = e.shownAs == state.pickerMode
-                MenuOption(
-                    id = e.app.packageName,
-                    label = e.app.label,
-                    description = when {
-                        shownHere -> "Shown"
-                        e.shownAs != null -> "In the other section"
-                        e.app.isGame -> "Detected as a game"
-                        else -> null
-                    },
-                    icon = when {
-                        shownHere -> Icons.Rounded.Check
-                        e.app.isGame -> Icons.Rounded.SportsEsports
-                        else -> Icons.Rounded.Apps
-                    },
-                    selected = shownHere,
-                )
-            },
-            onSelect = { opt -> entries.firstOrNull { it.app.packageName == opt.id }?.let(viewModel::togglePicked) },
-            onDismiss = viewModel::closePicker,
-        )
+        AppPickerDialog(mode = state.pickerMode, entries = entries, onToggle = viewModel::togglePicked, onDismiss = viewModel::closePicker)
     }
 
     GameMenuEvents(viewModel.menuEvents) { event ->

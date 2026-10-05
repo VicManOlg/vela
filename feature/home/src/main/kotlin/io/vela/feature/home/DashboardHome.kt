@@ -35,6 +35,8 @@ import io.vela.core.ui.components.focusBleed
 import io.vela.core.ui.components.formatLastPlayed
 import io.vela.core.ui.components.rememberAutoFocus
 import io.vela.core.ui.theme.VelaTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 
 /**
  * Dashboard style Home: blocks. The first block pairs one big 16:9 tile of the last played
@@ -56,6 +58,8 @@ fun DashboardHome(
     val small = VelaTheme.dimens.cardWidth * 0.72f
     val memory = rememberFocusMemory()
     val autoFocus = rememberAutoFocus(keys = arrayOf(recent.isNotEmpty()), memory = memory)
+    val appSuggestions by viewModel.appSuggestions.collectAsStateWithLifecycle()
+    val quickApps = remember(state, appSuggestions) { if (state.showsQuickApps) quickAppItems(state, appSuggestions, viewModel, maxSuggestions = 6) else emptyList() }
 
     LazyColumn(
         modifier.fillMaxSize(),
@@ -127,7 +131,7 @@ fun DashboardHome(
             }
         }
         // Android games already flow into the tiles above when their section is on; this block is the pinned apps.
-        if (state.showsQuickApps && state.quickApps.isNotEmpty()) {
+        if (quickApps.isNotEmpty()) {
             item(key = "apps") {
                 Column {
                     BlockTitle("Quick apps", Modifier.padding(horizontal = VelaTheme.dimens.screenPadding))
@@ -135,15 +139,20 @@ fun DashboardHome(
                         contentPadding = PaddingValues(horizontal = VelaTheme.dimens.screenPadding),
                         horizontalArrangement = Arrangement.spacedBy(gap),
                     ) {
-                        rememberedItems(memory, state.quickApps, key = { it.id.value }) { app ->
+                        val appBlue = Color(QuickAppsAccent)
+                        rememberedItems(memory, state.quickApps, key = { "app:${it.id.value}" }) { app ->
                             GameCard(
                                 game = app,
-                                accent = Color(0xFF3DDC84),
+                                accent = appBlue,
                                 width = small,
                                 onClick = { viewModel.launch(app) },
                                 onLongPress = { viewModel.openMenu(app) },
                                 onFocused = { viewModel.spotlightGame(app) },
                             )
+                        }
+                        // Suggestions while nothing is pinned, then the way into the picker.
+                        rememberedItems(memory, quickApps.filter { !it.key.startsWith("app:") }, key = { it.key }) { item ->
+                            GhostTile(label = item.label, image = item.image, accent = appBlue, onClick = item.onClick, onFocused = item.onFocused, width = small)
                         }
                     }
                 }

@@ -53,6 +53,24 @@ import io.vela.core.ui.input.GamepadHandler
 import io.vela.core.ui.theme.VelaTheme
 import io.vela.core.model.HomeLayout
 import io.vela.core.ui.components.VelaButton
+import io.vela.core.ui.components.AppPickerDialog
+import io.vela.core.ui.components.velaFocusable
+import io.vela.core.ui.image.VelaImage
+import io.vela.core.ui.image.appIconModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.lazy.LazyListScope
+import io.vela.core.ui.components.PlatformChip
 
 /** Navigation the Home feature can request; the app module wires these to routes. */
 class HomeNavigation(
@@ -81,6 +99,8 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val spotlight by viewModel.spotlight.collectAsStateWithLifecycle()
     val menuState by viewModel.menuState.collectAsStateWithLifecycle()
+    val appPicker by viewModel.appPicker.collectAsStateWithLifecycle()
+    val appSuggestions by viewModel.appSuggestions.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
 
     LaunchedEffect(spotlight) { onSpotlightChanged(spotlight) }
@@ -156,17 +176,33 @@ fun HomeScreen(
                     HomeRail.RECENTLY_ADDED -> gameRail(rail.name, "Recently added", state.recentlyAdded, state, viewModel, navigation, autoFocus = first, memory = memory)
                     HomeRail.TOP_RATED -> gameRail(rail.name, "Your top rated", state.topRated, state, viewModel, navigation, subtitle = "Games you gave the most stars", autoFocus = first, memory = memory)
                     HomeRail.ANDROID -> gameRail(rail.name, "Android games", state.android, state, viewModel, navigation, accentOverride = Color(0xFF3DDC84), autoFocus = first, memory = memory)
-                    HomeRail.APPS -> if (state.quickApps.isNotEmpty()) {
-                        item(key = rail.name) {
-                            Rail("Quick apps", subtitle = "Pinned apps, one press away from the games", autoFocus = first, memory = memory, trailing = { VelaButton("Edit", navigation.openAndroid) }) {
+                    HomeRail.APPS -> item(key = rail.name) {
+                        val appBlue = Color(QuickAppsAccent)
+                        if (state.quickApps.isNotEmpty()) {
+                            Rail("Quick apps", subtitle = "Pinned apps, one press away from the games", autoFocus = first, memory = memory, trailing = { VelaButton("Edit", viewModel::openAppPicker) }) {
                                 rememberedItems(memory, state.quickApps, key = { it.id.value }) { app ->
                                     GameCard(
                                         game = app,
-                                        accent = Color(0xFF8AB4F8),
+                                        accent = appBlue,
                                         width = VelaTheme.dimens.cardWidth * 0.8f,
                                         onClick = { viewModel.launch(app) },
                                         onLongPress = { viewModel.openMenu(app) },
                                         onFocused = { viewModel.spotlightGame(app) },
+                                    )
+                                }
+                            }
+                        } else {
+                            // Nothing pinned yet: the rail still shows, so the feature can be found from Home.
+                            Rail("Quick apps", subtitle = "Pin Settings, a browser or a file manager so you never need the stock launcher", autoFocus = first, memory = memory) {
+                                val tiles = listOf("add" to "Add apps") + appSuggestions.take(6).map { (label, pkg) -> pkg to label }
+                                rememberedItems(memory, tiles, key = { it.first }) { (pkg, label) ->
+                                    val isAdd = pkg == "add"
+                                    GhostTile(
+                                        label = label,
+                                        image = if (isAdd) null else appIconModel(pkg),
+                                        accent = appBlue,
+                                        onClick = { if (isAdd) viewModel.openAppPicker() else viewModel.pinApp(pkg) },
+                                        onFocused = { viewModel.spotlightText(label, if (isAdd) "Choose any installed app" else "Pin to Home", QuickAppsAccent) },
                                     )
                                 }
                             }
@@ -214,7 +250,7 @@ fun HomeScreen(
                     HomeRail.RECENTLY_ADDED -> if (state.recentlyAdded.isNotEmpty()) 1 else 0
                     HomeRail.TOP_RATED -> if (state.topRated.isNotEmpty()) 1 else 0
                     HomeRail.ANDROID -> if (state.android.isNotEmpty()) 1 else 0
-                    HomeRail.APPS -> if (state.quickApps.isNotEmpty()) 1 else 0
+                    HomeRail.APPS -> 1
                     HomeRail.PLATFORMS -> if (state.platforms.isNotEmpty()) 1 else 0
                     HomeRail.COLLECTIONS -> if (state.collections.isNotEmpty()) 1 else 0
                 }
@@ -222,10 +258,88 @@ fun HomeScreen(
         }
     }
 
+    appPicker?.let { entries ->
+        AppPickerDialog(mode = PlatformId.ANDROID_APPS, entries = entries, onToggle = viewModel::toggleApp, onDismiss = viewModel::closeAppPicker)
+    }
     GameMenuEvents(viewModel.menuEvents) { event ->
         if (event is GameMenuEvent.OpenDetails) navigation.openGame(event.game.id)
     }
     GameMenuHost(state = menuState, actions = viewModel.menu)
+}
+
+/** The quick-apps blue, shared by every Home layout. */
+internal const val QuickAppsAccent = 0xFF8AB4F8
+
+/** What the quick-apps chips or tiles of a Home show: pinned apps, suggestions while nothing is pinned, then the picker. */
+internal data class QuickAppItem(val key: String, val label: String, val image: Any?, val onClick: () -> Unit, val onFocused: () -> Unit)
+
+internal fun quickAppItems(state: HomeUiState, suggestions: List<Pair<String, String>>, viewModel: HomeViewModel, maxSuggestions: Int = 3): List<QuickAppItem> {
+    val pinned = state.quickApps.map { app ->
+        QuickAppItem("app:${app.id.value}", app.title, app.packageName?.let(::appIconModel), { viewModel.launch(app) }, { viewModel.spotlightGame(app) })
+    }
+    val suggested = if (pinned.isEmpty()) suggestions.take(maxSuggestions).map { (label, pkg) ->
+        QuickAppItem("suggest:$pkg", label, appIconModel(pkg), { viewModel.pinApp(pkg) }, { viewModel.spotlightText(label, "Pin to Home", QuickAppsAccent) })
+    } else emptyList()
+    val add = QuickAppItem(
+        "apps:add", if (pinned.isEmpty()) "Add apps" else "Apps", null,
+        viewModel::openAppPicker,
+        { viewModel.spotlightText("Quick apps", "Pin Settings, a browser or a file manager, one press away from the games", QuickAppsAccent) },
+    )
+    return pinned + suggested + add
+}
+
+/** Quick apps as chips, for the Homes that keep their systems in a chip row. */
+internal fun LazyListScope.quickAppChips(items: List<QuickAppItem>, memory: FocusMemory) {
+    val accent = Color(QuickAppsAccent)
+    rememberedItems(memory, items, key = { it.key }) { item ->
+        PlatformChip(
+            shortName = item.label,
+            count = -1,
+            accent = accent,
+            icon = item.image as? String,
+            iconVector = if (item.image == null) Icons.Rounded.Add else null,
+            onClick = item.onClick,
+            onFocused = item.onFocused,
+        )
+    }
+}
+
+/** Card-sized tile for an action in a rail: an app to pin, or the picker. Same footprint as a quick-app card. */
+@Composable
+internal fun GhostTile(
+    label: String,
+    image: Any?,
+    accent: Color,
+    onClick: () -> Unit,
+    onFocused: () -> Unit,
+    width: androidx.compose.ui.unit.Dp = VelaTheme.dimens.cardWidth * 0.8f,
+) {
+    val shape = VelaTheme.shapes.card
+    val colors = VelaTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .width(width)
+            .aspectRatio(VelaTheme.dimens.boxArtAspect)
+            .velaFocusable(shape, interaction, onClick, onFocused = onFocused, edge = true)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.18f), colors.surface))),
+    ) {
+        if (image != null) {
+            VelaImage(image, contentDescription = null, modifier = Modifier.align(Alignment.Center).fillMaxSize(0.5f).aspectRatio(1f), contentScale = ContentScale.Fit, accent = accent)
+        } else {
+            Icon(Icons.Rounded.Add, contentDescription = null, tint = colors.onBackground, modifier = Modifier.align(Alignment.Center).fillMaxSize(0.34f))
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.7f))))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+            Text(label, style = VelaTheme.typography.label, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.Center))
+        }
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.gameRail(

@@ -42,10 +42,12 @@ fun Rail(
     /** With [autoFocus], the focus first goes back to the item [memory] remembers, in any rail. */
     memory: FocusMemory? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Chips, not cards: they barely grow on focus, so the row keeps only a sliver of vertical room. */
+    compact: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val dimens = VelaTheme.dimens
-    val bleed = focusBleed()
+    val bleed = if (compact) 8.dp else focusBleed()
     val requester = focusRequester ?: remember { FocusRequester() }
     if (autoFocus) {
         LaunchedEffect(Unit) {

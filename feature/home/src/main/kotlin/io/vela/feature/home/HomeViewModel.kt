@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import io.vela.core.model.HomeLayout
+import io.vela.core.model.AppEntry
+import kotlinx.coroutines.flow.asStateFlow
 
 /** What the focused card tells the header and the background. */
 data class Spotlight(
@@ -69,8 +71,9 @@ data class HomeUiState(
         HomeRail.PLATFORMS, HomeRail.COLLECTIONS -> emptyList()
     }
 
-    /** Every visible section's games in the user's order, once each: what the tile-based Homes show. */
-    fun gamesInOrder(limit: Int = 40): List<GameSummary> = rails.flatMap(::gamesFor).distinctBy { it.id }.take(limit)
+    /** Every visible section's games in the user's order, once each: what the tile-based Homes show. Quick apps have their own chips or block. */
+    fun gamesInOrder(limit: Int = 40): List<GameSummary> =
+        rails.filter { it != HomeRail.APPS }.flatMap(::gamesFor).distinctBy { it.id }.take(limit)
 
     val showsPlatforms: Boolean get() = HomeRail.PLATFORMS in rails
     val showsCollections: Boolean get() = HomeRail.COLLECTIONS in rails
@@ -82,7 +85,7 @@ class HomeViewModel @Inject constructor(
     games: GameRepository,
     private val library: LibraryRepository,
     collections: CollectionRepository,
-    apps: AppsRepository,
+    private val apps: AppsRepository,
     settings: AppSettingsRepository,
     private val actions: GameActions,
     private val menuController: GameMenuController,
@@ -103,8 +106,10 @@ class HomeViewModel @Inject constructor(
         settings.settings,
     ) { l, platforms, cols, (android, pinned), prefs ->
         val total = platforms.sumOf { it.gameCount }
+        // Quick apps are rows of the games table too; they belong to their own section only.
+        val recent = l.recent.withoutQuickApps()
         // "Continue playing": games marked Playing, else the most recent ones with play time.
-        val continuePlaying = l.playing.ifEmpty { l.recent.filter { it.totalPlayTimeMs > 0 }.take(8) }
+        val continuePlaying = l.playing.withoutQuickApps().ifEmpty { recent.filter { it.totalPlayTimeMs > 0 }.take(8) }
         HomeUiState(
             layout = prefs.homeLayout,
             // User order first, sections this build added at the end, hidden ones out; never empty.
@@ -112,15 +117,15 @@ class HomeViewModel @Inject constructor(
                 .filter { it !in prefs.hiddenHomeRails }
                 .ifEmpty { listOf(HomeRail.PLATFORMS) },
             continuePlaying = continuePlaying,
-            recent = l.recent,
-            favorites = l.favorites,
+            recent = recent,
+            favorites = l.favorites.withoutQuickApps(),
             platforms = platforms.filter { it.settings.enabled && it.gameCount > 0 && it.platform.kind == io.vela.core.model.PlatformKind.EMULATED },
             collections = cols,
             android = android,
             quickApps = pinned,
-            recommended = l.recommended,
-            recentlyAdded = l.added,
-            topRated = l.topRated,
+            recommended = l.recommended.withoutQuickApps(),
+            recentlyAdded = l.added.withoutQuickApps(),
+            topRated = l.topRated.withoutQuickApps(),
             totalGames = total,
             isEmpty = total == 0,
         )
@@ -174,6 +179,10 @@ class HomeViewModel @Inject constructor(
         )
     }
 
+    fun spotlightText(title: String, subtitle: String?, accent: Long) {
+        _spotlight.value = Spotlight(title = title, subtitle = subtitle, artwork = null, accent = accent)
+    }
+
     fun spotlightCollection(collection: GameCollection) {
         _spotlight.value = Spotlight(
             title = collection.name,
@@ -189,9 +198,35 @@ class HomeViewModel @Inject constructor(
 
     fun openMenu(game: GameSummary) = menuController.open(game)
 
+    private val _appPicker = MutableStateFlow<List<AppEntry>?>(null)
+    /** Installed apps while the quick-apps picker is open, null otherwise. */
+    val appPicker: StateFlow<List<AppEntry>?> = _appPicker.asStateFlow()
 
+    private val _appSuggestions = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    /** Label to package of well-known apps that are installed and not yet pinned. */
+    val appSuggestions: StateFlow<List<Pair<String, String>>> = _appSuggestions.asStateFlow()
+
+    init {
+        viewModelScope.launch { _appSuggestions.value = apps.suggestions() }
+    }
+
+    fun openAppPicker() = viewModelScope.launch { _appPicker.value = apps.installedApps() }
+    fun closeAppPicker() { _appPicker.value = null }
+
+    fun toggleApp(entry: AppEntry) = viewModelScope.launch {
+        if (entry.shownAs == PlatformId.ANDROID_APPS) apps.remove(entry.app.packageName) else apps.addAsApp(entry.app.packageName)
+        _appPicker.value = apps.installedApps()
+        _appSuggestions.value = apps.suggestions()
+    }
+
+    fun pinApp(packageName: String) = viewModelScope.launch {
+        apps.addAsApp(packageName)
+        _appSuggestions.value = apps.suggestions()
+    }
 
     fun rescan() = library.scanInBackground()
+
+    private fun List<GameSummary>.withoutQuickApps() = filter { it.platformId != PlatformId.ANDROID_APPS }
 
     private data class Lists(
         val playing: List<GameSummary>,

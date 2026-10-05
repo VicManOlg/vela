@@ -58,3 +58,6 @@ data class InstalledApp(
     val updatedAt: Long,
     val versionName: String? = null,
 )
+
+/** Installed application, plus the section (games or apps) it is already shown in, if any. */
+data class AppEntry(val app: InstalledApp, val shownAs: PlatformId?)

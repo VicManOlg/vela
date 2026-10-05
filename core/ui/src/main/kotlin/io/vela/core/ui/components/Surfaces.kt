@@ -56,6 +56,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
 import io.vela.core.ui.image.artworkModel
+import io.vela.core.ui.image.VelaImage
 import io.vela.core.ui.theme.VelaTheme
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
@@ -386,6 +387,8 @@ fun SettingRow(
     value: String? = null,
     checked: Boolean? = null,
     icon: ImageVector? = null,
+    /** Artwork drawn in place of [icon] (an app icon, a cover): any Coil model. */
+    image: Any? = null,
     enabled: Boolean = true,
     danger: Boolean = false,
     onFocused: (() -> Unit)? = null,
@@ -407,7 +410,10 @@ fun SettingRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
+        if (image != null) {
+            VelaImage(image, contentDescription = null, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
+            Spacer(Modifier.width(14.dp))
+        } else if (icon != null) {
             Icon(icon, contentDescription = null, tint = if (danger) colors.danger else colors.muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
         }

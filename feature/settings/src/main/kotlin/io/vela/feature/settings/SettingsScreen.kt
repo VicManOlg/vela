@@ -60,6 +60,7 @@ import io.vela.core.model.ScanProgress
 import io.vela.core.model.StorageMode
 import io.vela.core.model.ScrapeProgress
 import io.vela.core.ui.components.ConfirmDialog
+import io.vela.core.ui.components.AppPickerDialog
 import io.vela.core.ui.components.rememberAutoFocus
 import androidx.compose.ui.focus.focusRequester
 import io.vela.core.ui.components.MenuOption
@@ -83,6 +84,7 @@ fun SettingsScreen(
 ) {
     val section by viewModel.section.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val appPicker by viewModel.appPicker.collectAsStateWithLifecycle()
     val colors = VelaTheme.colors
 
     LaunchedEffect(Unit) { onBackgroundAccent(0xFF3D7BFF) }
@@ -146,6 +148,7 @@ fun SettingsScreen(
             }
         }
     }
+    appPicker?.let { AppPickerDialog(mode = it.mode, entries = it.entries, onToggle = viewModel::toggleApp, onDismiss = viewModel::closeAppPicker) }
 }
 
 private typealias Scope = androidx.compose.foundation.lazy.LazyListScope
@@ -526,7 +529,8 @@ private fun Scope.controllerSection(vm: SettingsViewModel, settings: AppSettings
 private fun Scope.androidSection(vm: SettingsViewModel, settings: AppSettings) {
     item { SettingRow("Detect games automatically", description = "Adds apps Android classifies as games", checked = settings.autoDetectGames, onClick = { vm.update { it.copy(autoDetectGames = !it.autoDetectGames) } }) }
     item { SettingRow("Show system apps in the picker", checked = settings.showSystemApps, onClick = { vm.update { it.copy(showSystemApps = !it.showSystemApps) } }) }
-    item { SettingRow("Choose games and apps", description = "Use the Android tab: X picks games, Y picks apps", onClick = {}) }
+    item(key = "pickApps") { SettingRow("Choose quick apps", description = "Apps pinned to Home, one press away from the games", onClick = { vm.openAppPicker(asGames = false) }) }
+    item(key = "pickGames") { SettingRow("Choose Android games", description = "Installed games Android did not detect", onClick = { vm.openAppPicker(asGames = true) }) }
 }
 
 // ---- Storage ----------------------------------------------------------------------------------

@@ -84,6 +84,8 @@ data class MenuOption(
     val label: String,
     val description: String? = null,
     val icon: ImageVector? = null,
+    /** Artwork shown instead of [icon]: any Coil model (an app icon, a cover). */
+    val image: Any? = null,
     val selected: Boolean = false,
     val danger: Boolean = false,
     val enabled: Boolean = true,
@@ -139,6 +141,7 @@ fun VelaMenuDialog(
                                 title = option.label,
                                 description = option.description,
                                 icon = option.icon,
+                                image = option.image,
                                 value = if (option.selected) "•" else null,
                                 enabled = option.enabled,
                                 danger = option.danger,

@@ -5,7 +5,7 @@ import io.vela.core.apps.InstalledAppsSource
 import io.vela.core.data.mapper.toDomain
 import io.vela.core.database.dao.GameDao
 import io.vela.core.model.GameSummary
-import io.vela.core.model.InstalledApp
+import io.vela.core.model.AppEntry
 import io.vela.core.model.PlatformId
 import io.vela.core.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -13,9 +13,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
-
-/** Installed application, plus whether it is already shown in the games or apps section. */
-data class AppEntry(val app: InstalledApp, val shownAs: PlatformId?)
 
 @Singleton
 class AppsRepository @Inject constructor(

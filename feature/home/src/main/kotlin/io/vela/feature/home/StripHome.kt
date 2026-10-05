@@ -37,6 +37,8 @@ import io.vela.core.ui.components.color
 import io.vela.core.ui.image.VelaImage
 import io.vela.core.ui.image.artworkModel
 import io.vela.core.ui.theme.VelaTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 
 /**
  * Living-room console style Home: a strip of square tiles along the top, and the focused game
@@ -54,6 +56,8 @@ fun StripHome(
     val memory = rememberFocusMemory()
     val colors = VelaTheme.colors
     val games = remember(state) { state.gamesInOrder(40) }
+    val appSuggestions by viewModel.appSuggestions.collectAsStateWithLifecycle()
+    val quickApps = remember(state, appSuggestions) { if (state.showsQuickApps) quickAppItems(state, appSuggestions, viewModel) else emptyList() }
     val focusedGame = spotlight?.gameId?.let { id -> games.firstOrNull { it.id.value == id } }
     // The first tile is focused before any focus callback fires; announce it right away.
     LaunchedEffect(games.firstOrNull()?.id) { if (spotlight == null) games.firstOrNull()?.let(viewModel::spotlightGame) }
@@ -113,18 +117,21 @@ fun StripHome(
                 }
             }
         }
-        if (state.showsPlatforms && state.platforms.isNotEmpty()) {
-            Rail("") {
-                rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
-                    PlatformChip(
-                        shortName = entry.platform.shortName,
-                        count = entry.gameCount,
-                        accent = entry.platform.color(),
-                        icon = entry.iconPath,
-                        onClick = { navigation.openPlatform(entry.id) },
-                        onFocused = { viewModel.spotlightPlatform(entry) },
-                    )
+        if ((state.showsPlatforms && state.platforms.isNotEmpty()) || quickApps.isNotEmpty()) {
+            Rail("", compact = true) {
+                if (state.showsPlatforms) {
+                    rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
+                        PlatformChip(
+                            shortName = entry.platform.shortName,
+                            count = entry.gameCount,
+                            accent = entry.platform.color(),
+                            icon = entry.iconPath,
+                            onClick = { navigation.openPlatform(entry.id) },
+                            onFocused = { viewModel.spotlightPlatform(entry) },
+                        )
+                    }
                 }
+                quickAppChips(quickApps, memory)
             }
             Spacer(Modifier.height(6.dp))
         }
