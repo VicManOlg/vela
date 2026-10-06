@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vela.core.data.repository.PlatformEntry
+import io.vela.core.data.repository.isVisible
 import io.vela.core.model.AppSettings
 import io.vela.core.model.ConfirmButton
 import io.vela.core.model.LibrarySource
@@ -144,11 +145,12 @@ fun SettingsScreen(
                     SettingsSection.PLATFORMS -> platformsSection(viewModel)
                     SettingsSection.EMULATORS -> emulatorsSection(viewModel)
                     SettingsSection.SCRAPING -> scrapingSection(viewModel, settings)
-                    SettingsSection.APPEARANCE -> appearanceSection(viewModel, settings)
+                    SettingsSection.THEME -> themeSection(viewModel, settings)
+                    SettingsSection.LAYOUT -> layoutSection(viewModel, settings)
+                    SettingsSection.INTERFACE -> interfaceSection(viewModel, settings)
                     SettingsSection.CONTROLLER -> controllerSection(viewModel, settings)
                     SettingsSection.ANDROID -> androidSection(viewModel, settings)
-                    SettingsSection.STORAGE -> storageSection(viewModel, settings)
-                    SettingsSection.ADVANCED -> advancedSection(viewModel)
+                    SettingsSection.ADVANCED -> advancedSection(viewModel, settings)
                 }
             }
         }
@@ -286,16 +288,20 @@ private fun PlatformsList(vm: SettingsViewModel) {
     val platforms by vm.platforms.collectAsStateWithLifecycle()
     val systems = remember(platforms) { platforms.filter { it.platform.kind != PlatformKind.ANDROID } }
     var editing by remember { mutableStateOf<PlatformId?>(null) }
+    val shown = remember(systems) { systems.filter { it.isVisible } }
+    val rest = remember(systems) { systems.filter { !it.isVisible } }
     Column {
-        SectionHeader("Systems")
-        systems.forEach { entry -> PlatformRow(entry, vm) { editing = entry.id } }
+        SectionHeader("Shown, in this order")
+        shown.forEach { entry -> PlatformRow(entry, vm) { editing = entry.id } }
+        SectionHeader("Not shown")
+        rest.forEach { entry -> PlatformRow(entry, vm) { editing = entry.id } }
     }
     // Keyed by id, not by entry: the page keeps showing the system's live values after each change.
     systems.firstOrNull { it.id == editing }?.let { entry ->
         SystemPage(
             entry = entry,
-            canMoveUp = systems.first().id != entry.id,
-            canMoveDown = systems.last().id != entry.id,
+            canMoveUp = entry.isVisible && shown.first().id != entry.id,
+            canMoveDown = entry.isVisible && shown.last().id != entry.id,
             vm = vm,
             onClose = { editing = null },
         )
@@ -312,7 +318,7 @@ private fun PlatformRow(entry: PlatformEntry, vm: SettingsViewModel, onEdit: () 
         value = when (entry.settings.visibility) {
             PlatformVisibility.NEVER -> "Hidden"
             PlatformVisibility.ALWAYS -> "Always shown"
-            PlatformVisibility.AUTO -> if (entry.gameCount == 0) "Not shown" else null
+            PlatformVisibility.AUTO -> null
         },
         subdued = entry.settings.visibility == PlatformVisibility.AUTO,
         onClick = onEdit,
@@ -504,9 +510,15 @@ private fun Scope.scrapingSection(vm: SettingsViewModel, settings: AppSettings) 
             )
         }
     }
-    item { CredentialRow("ScreenScraper user", settings.scraping.screenScraperUser) { v -> vm.update { it.copy(scraping = it.scraping.copy(screenScraperUser = v)) } } }
-    item { CredentialRow("ScreenScraper password", settings.scraping.screenScraperPassword, secret = true) { v -> vm.update { it.copy(scraping = it.scraping.copy(screenScraperPassword = v)) } } }
-    item { CredentialRow("SteamGridDB API key", settings.scraping.steamGridDbApiKey, secret = true) { v -> vm.update { it.copy(scraping = it.scraping.copy(steamGridDbApiKey = v)) } } }
+    // Only the chosen source's account: a login alone never switches the source.
+    val provider = settings.scraping.metadataProviderId
+    if (provider.contains("screenscraper", ignoreCase = true)) {
+        item(key = "ssUser") { CredentialRow("ScreenScraper user", settings.scraping.screenScraperUser) { v -> vm.update { it.copy(scraping = it.scraping.copy(screenScraperUser = v)) } } }
+        item(key = "ssPass") { CredentialRow("ScreenScraper password", settings.scraping.screenScraperPassword, secret = true) { v -> vm.update { it.copy(scraping = it.scraping.copy(screenScraperPassword = v)) } } }
+    }
+    if (provider.contains("steamgrid", ignoreCase = true)) {
+        item(key = "sgdbKey") { CredentialRow("SteamGridDB API key", settings.scraping.steamGridDbApiKey, secret = true, description = "Optional: the built-in key is shared by every Vela user") { v -> vm.update { it.copy(scraping = it.scraping.copy(steamGridDbApiKey = v)) } } }
+    }
     item { SectionHeader("Preferences") }
     item {
         var picking by remember { mutableStateOf(false) }
@@ -522,9 +534,9 @@ private fun Scope.scrapingSection(vm: SettingsViewModel, settings: AppSettings) 
 }
 
 @Composable
-private fun CredentialRow(title: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+private fun CredentialRow(title: String, value: String, secret: Boolean = false, description: String? = null, onChange: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
-    SettingRow(title, value = if (value.isEmpty()) "Not set" else if (secret) "••••••" else value, onClick = { editing = true })
+    SettingRow(title, description = description, value = if (value.isEmpty()) "Not set" else if (secret) "••••••" else value, onClick = { editing = true })
     if (editing) {
         TextInputDialog(title, value, "", "Save", onConfirm = { onChange(it); editing = false }, onDismiss = { editing = false })
     }
@@ -659,29 +671,6 @@ private fun Scope.androidSection(vm: SettingsViewModel, settings: AppSettings) {
     item(key = "pickGames") { SettingRow("Choose Android games", description = "Installed games Android did not detect", onClick = { vm.openAppPicker(asGames = true) }) }
 }
 
-// ---- Storage ----------------------------------------------------------------------------------
-
-private fun Scope.storageSection(vm: SettingsViewModel, settings: AppSettings) {
-    item {
-        val context = LocalContext.current
-        var granted by remember { mutableStateOf(vm.hasAllFilesAccess()) }
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { granted = vm.hasAllFilesAccess() }
-        SettingRow(
-            "All files access",
-            description = if (granted) "Granted. Fast scans and RetroArch launching work." else "Recommended on handhelds: fast scans and path-based emulators such as RetroArch.",
-            value = if (granted) "On" else "Off",
-            onClick = { launcher.launch(vm.allFilesAccessIntent()) },
-        )
-        LaunchedEffect(Unit) { granted = vm.hasAllFilesAccess() }
-        @Suppress("UNUSED_VARIABLE") val unused = context
-    }
-    item { SectionHeader("Artwork cache") }
-    item {
-        val bytes by vm.artworkBytes.collectAsStateWithLifecycle()
-        SettingRow("Downloaded artwork", value = formatBytes(bytes), description = "Stored in app storage; works offline", onClick = { vm.refreshStorageStats() })
-    }
-}
-
 private fun formatBytes(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
     bytes < 1024 * 1024 -> "${bytes / 1024} KB"
@@ -691,13 +680,13 @@ private fun formatBytes(bytes: Long): String = when {
 
 // ---- Advanced ---------------------------------------------------------------------------------
 
-private fun Scope.advancedSection(vm: SettingsViewModel) {
+private fun Scope.advancedSection(vm: SettingsViewModel, settings: AppSettings) {
     item {
         val context = LocalContext.current
         var isDefault by remember { mutableStateOf(vm.isDefaultLauncher()) }
         val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { isDefault = vm.isDefaultLauncher() }
         Column {
-            SectionHeader("Home screen")
+            SectionHeader("Home app")
             SettingRow(
                 "Use Vela as the home app",
                 description = if (isDefault) "Vela opens when you press Home. Android Settings stays one press away below." else "Android will ask you to confirm. You can switch back any time.",
@@ -706,10 +695,32 @@ private fun Scope.advancedSection(vm: SettingsViewModel) {
             )
             SettingRow("Choose default home app", description = "Opens the Android chooser, also to restore the original launcher", onClick = { context.startActivity(vm.homeSettingsIntent()) })
             SettingRow("Android settings", description = "System settings, Wi-Fi, Bluetooth, controllers", onClick = { context.startActivity(vm.androidSettingsIntent()) })
+        }
+    }
+    item {
+        var granted by remember { mutableStateOf(vm.hasAllFilesAccess()) }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { granted = vm.hasAllFilesAccess() }
+        val bytes by vm.artworkBytes.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { granted = vm.hasAllFilesAccess() }
+        Column {
+            SectionHeader("Storage")
+            SettingRow(
+                "All files access",
+                description = if (granted) "Granted. Fast scans and RetroArch launching work." else "Recommended on handhelds: fast scans and path-based emulators such as RetroArch.",
+                value = if (granted) "On" else "Off",
+                onClick = { launcher.launch(vm.allFilesAccessIntent()) },
+            )
+            SettingRow("Downloaded artwork", value = formatBytes(bytes), description = "Stored in app storage; works offline. Press to recount.", onClick = { vm.refreshStorageStats() })
+        }
+    }
+    item {
+        val context = LocalContext.current
+        Column {
             SectionHeader("About")
             SettingRow("Vela ${vm.appVersion}", description = "Open source console frontend for Android handhelds. Opens the project page.", onClick = {
                 context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://github.com/VicManOlg/vela/releases")))
             })
         }
     }
+    @Suppress("UNUSED_VARIABLE") val unused = settings
 }

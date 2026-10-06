@@ -16,6 +16,10 @@ import io.vela.core.data.system.UserPlayers
 import io.vela.core.data.usecase.PlayGame
 import io.vela.core.model.AppSettings
 import io.vela.core.model.AppearanceOverrides
+import io.vela.core.model.HomeLayout
+import io.vela.core.model.LibraryLayout
+import io.vela.core.model.LibraryView
+import io.vela.core.model.TabBarMode
 import io.vela.core.model.LibrarySource
 import io.vela.core.model.LibrarySourceId
 import io.vela.core.model.MetadataProviderInfo
@@ -40,14 +44,15 @@ import io.vela.core.data.repository.ThemeRepository
 
 enum class SettingsSection(val title: String, val summary: String) {
     LIBRARY("Library", "Folders, scanning, hidden games"),
-    PLATFORMS("Systems", "Enable systems and pick emulators"),
-    EMULATORS("Emulators", "Installed players and cores"),
-    SCRAPING("Metadata", "Artwork and descriptions"),
-    APPEARANCE("Appearance", "Theme, colours, cards, motion"),
+    PLATFORMS("Systems", "Which systems show, their emulators and order"),
+    EMULATORS("Emulators", "Installed and supported players"),
+    SCRAPING("Metadata", "Artwork, descriptions and accounts"),
+    THEME("Theme", "Pick a look; tune colours, cards and text"),
+    LAYOUT("Layout", "Home, systems and library views, tab bar"),
+    INTERFACE("Interface", "Size, clock, hints, sounds, motion"),
     CONTROLLER("Controller", "Buttons, sticks, repeat speed"),
-    ANDROID("Android apps", "Games and app detection"),
-    STORAGE("Storage", "File access and artwork cache"),
-    ADVANCED("Advanced", "Default launcher, Android settings"),
+    ANDROID("Android apps", "Quick apps and game detection"),
+    ADVANCED("Advanced", "Home app, storage, about"),
 }
 
 data class PlayerStatus(val definition: PlayerDefinition, val installedPackage: String?)
@@ -220,7 +225,13 @@ class SettingsViewModel @Inject constructor(
     }
     /** Changes the user's tweaks layered over the theme (Settings > Appearance). */
     fun updateAppearance(transform: (AppearanceOverrides) -> AppearanceOverrides) = update { it.copy(appearance = transform(it.appearance)) }
-    fun resetAppearance() = update { it.copy(appearance = AppearanceOverrides(), gridColumns = 0) }
+    /** A theme shows as designed: picking one drops the tweaks and layout picks made over the previous one. */
+    fun selectTheme(id: String) = update { it.asDesigned().copy(themeId = id) }
+    fun resetAppearance() = update { it.asDesigned() }
+    fun resetLayout() = update { it.withThemeLayout() }
+
+    private fun AppSettings.asDesigned() = withThemeLayout().copy(appearance = AppearanceOverrides(), gridColumns = 0)
+    private fun AppSettings.withThemeLayout() = copy(homeLayout = HomeLayout.THEME, libraryLayout = LibraryLayout.THEME, gameListView = LibraryView.THEME, tabBar = TabBarMode.THEME)
     fun resetCustomTheme() = viewModelScope.launch { themes.clearCustom() }
 
     val appVersion: String get() = homeRole.appVersion

@@ -91,11 +91,11 @@ class LibraryRepository @Inject constructor(
         }.flowOn(dispatchers.io).distinctUntilChanged()
 
     /**
-     * Moves [entry] one step up ([delta] -1) or down (+1) among the systems. The first move writes
-     * the whole order down, so later moves and new catalog systems have something to slot into.
+     * Moves [entry] one step up ([delta] -1) or down (+1) among the shown systems. The first move
+     * writes the whole order down; systems shown later join at the end.
      */
     suspend fun movePlatform(entry: PlatformEntry, delta: Int) = withContext(dispatchers.io) {
-        val ordered = observeAllPlatforms().first().filter { it.platform.kind != PlatformKind.ANDROID }
+        val ordered = observeAllPlatforms().first().filter { it.isVisible }
         val from = ordered.indexOfFirst { it.id == entry.id }
         val to = from + delta
         if (from < 0 || to !in ordered.indices) return@withContext
