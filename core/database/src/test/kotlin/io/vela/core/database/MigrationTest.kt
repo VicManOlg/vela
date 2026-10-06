@@ -48,7 +48,23 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `version 4 keeps a switched-off system off and gains the visibility columns`() {
+        helper.createDatabase(DB, 4).use { db ->
+            db.execSQL("INSERT INTO platform_settings (platformId, enabled, playerId, coreId, launchOverrides, customName) VALUES ('snes', 0, NULL, NULL, NULL, NULL)")
+        }
+
+        helper.runMigrationsAndValidate(DB, CURRENT, true).use { db ->
+            db.query("SELECT enabled, visibility, sortOrder FROM platform_settings WHERE platformId = 'snes'").use { c ->
+                assertThat(c.moveToFirst()).isTrue()
+                assertThat(c.getInt(0)).isEqualTo(0)
+                assertThat(c.getString(1)).isEqualTo("AUTO")
+                assertThat(c.isNull(2)).isTrue()
+            }
+        }
+    }
+
     private companion object {
-        const val CURRENT = 4
+        const val CURRENT = 5
     }
 }

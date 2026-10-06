@@ -10,7 +10,9 @@ import io.vela.core.database.entity.LocationType
 import io.vela.core.model.ArtworkType
 import io.vela.core.model.GameLocation
 import io.vela.core.model.PlatformId
+import io.vela.core.database.entity.PlatformSettingsEntity
 import io.vela.core.model.PlatformSettings
+import io.vela.core.model.PlatformVisibility
 import io.vela.core.model.PlayerId
 import org.junit.Test
 
@@ -31,6 +33,19 @@ class MappersTest {
         assertThat(game.metadata!!.genres).containsExactly("Fighting", "Arcade").inOrder()
         assertThat(game.metadata!!.releaseYear).isEqualTo(1998)
         assertThat(game.artwork[ArtworkType.BOX_FRONT]).isEqualTo("/a/box.png")
+    }
+
+    @Test
+    fun `platform settings keep visibility, order and name`() {
+        val settings = PlatformSettings(PlatformId("snes"), visibility = PlatformVisibility.ALWAYS, sortOrder = 3, customName = "Super Nintendo")
+        assertThat(settings.toEntity().toDomain()).isEqualTo(settings)
+    }
+
+    @Test
+    fun `a row disabled before visibility existed reads as hidden, and hidden writes the old flag`() {
+        assertThat(PlatformSettingsEntity(platformId = "snes", enabled = false).toDomain().visibility).isEqualTo(PlatformVisibility.NEVER)
+        assertThat(PlatformSettings(PlatformId("snes"), visibility = PlatformVisibility.NEVER).toEntity().enabled).isFalse()
+        assertThat(PlatformSettingsEntity(platformId = "snes", visibility = "SOMETHING_NEW").toDomain().visibility).isEqualTo(PlatformVisibility.AUTO)
     }
 
     @Test

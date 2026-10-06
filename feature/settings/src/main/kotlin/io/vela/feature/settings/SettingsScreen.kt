@@ -57,6 +57,7 @@ import io.vela.core.model.ConfirmButton
 import io.vela.core.model.LibrarySource
 import io.vela.core.model.PlatformId
 import io.vela.core.model.PlatformKind
+import io.vela.core.model.PlatformVisibility
 import io.vela.core.model.ScanProgress
 import io.vela.core.model.ScrapeProgress
 import io.vela.core.ui.components.ConfirmDialog
@@ -68,6 +69,10 @@ import io.vela.core.ui.components.SectionHeader
 import io.vela.core.ui.components.SettingRow
 import io.vela.core.ui.components.TextInputDialog
 import io.vela.core.ui.components.VelaMenuDialog
+import io.vela.core.ui.components.velaFocusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import io.vela.core.ui.input.GamepadButton
 import io.vela.core.ui.input.GamepadHandler
 import io.vela.core.ui.theme.VelaTheme
@@ -269,75 +274,158 @@ private fun LibrarySources(vm: SettingsViewModel) {
     }
 }
 
-// ---- Platforms --------------------------------------------------------------------------------
+// ---- Systems ----------------------------------------------------------------------------------
 
 private fun Scope.platformsSection(vm: SettingsViewModel) {
     item { PlatformsList(vm) }
 }
 
+/** Every system in the user's order, hidden and empty ones included; a row opens the system's own page. */
 @Composable
 private fun PlatformsList(vm: SettingsViewModel) {
     val platforms by vm.platforms.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf<PlatformEntry?>(null) }
-    var pickingCoreFor by remember { mutableStateOf<Pair<PlatformEntry, PlayerStatus>?>(null) }
+    val systems = remember(platforms) { platforms.filter { it.platform.kind != PlatformKind.ANDROID } }
+    var editing by remember { mutableStateOf<PlatformId?>(null) }
     Column {
-        SectionHeader("Systems with games")
-        platforms.filter { it.gameCount > 0 && it.platform.kind != PlatformKind.ANDROID }.forEach { entry -> PlatformRow(entry, vm) { editing = it } }
-        SectionHeader("Other systems")
-        platforms.filter { it.gameCount == 0 && it.platform.kind != PlatformKind.ANDROID }.forEach { entry -> PlatformRow(entry, vm) { editing = it } }
+        SectionHeader("Systems")
+        systems.forEach { entry -> PlatformRow(entry, vm) { editing = entry.id } }
     }
-    editing?.let { entry ->
-        val loaded by produceState<List<PlayerStatus>?>(null, entry.id) { value = vm.playerOptions(entry) }
-        val options = loaded ?: return@let
-        VelaMenuDialog(
-            title = entry.displayName,
-            subtitle = "Emulator for ${entry.gameCount} games   ${entry.platform.extensions.joinToString(" ") { ".$it" }}",
-            options = listOf(
-                MenuOption("enabled", if (entry.settings.enabled) "Enabled" else "Disabled", description = "Hide or show this system everywhere"),
-                MenuOption("auto", "Automatic", description = "First installed emulator in the recommended order", selected = entry.settings.playerId == null),
-            ) + options.map { p ->
-                MenuOption(
-                    id = p.definition.id.value,
-                    label = p.definition.name,
-                    description = if (p.installedPackage == null) "Not installed" else if (p.definition.coresFor(entry.id).isNotEmpty()) "Choose core…" else p.installedPackage,
-                    selected = p.definition.id == entry.settings.playerId,
-                    enabled = p.installedPackage != null,
-                )
-            },
-            onSelect = { opt ->
-                when (opt.id) {
-                    "enabled" -> { vm.setPlatformEnabled(entry, !entry.settings.enabled); editing = null }
-                    "auto" -> { vm.setPlatformPlayer(entry, null, null); editing = null }
-                    else -> {
-                        val status = options.first { it.definition.id.value == opt.id }
-                        if (status.definition.coresFor(entry.id).isEmpty()) { vm.setPlatformPlayer(entry, status.definition.id, null); editing = null }
-                        else { pickingCoreFor = entry to status; editing = null }
-                    }
-                }
-            },
-            onDismiss = { editing = null },
-        )
-    }
-    pickingCoreFor?.let { (entry, status) ->
-        VelaMenuDialog(
-            title = "${status.definition.name} core",
-            subtitle = "Download cores inside RetroArch first (Online Updater)",
-            options = status.definition.coresFor(entry.id).map { MenuOption(it.id, it.name, description = it.fileName, selected = it.id == entry.settings.coreId) },
-            onSelect = { opt -> vm.setPlatformPlayer(entry, status.definition.id, opt.id); pickingCoreFor = null },
-            onDismiss = { pickingCoreFor = null },
+    // Keyed by id, not by entry: the page keeps showing the system's live values after each change.
+    systems.firstOrNull { it.id == editing }?.let { entry ->
+        SystemPage(
+            entry = entry,
+            canMoveUp = systems.first().id != entry.id,
+            canMoveDown = systems.last().id != entry.id,
+            vm = vm,
+            onClose = { editing = null },
         )
     }
 }
 
 @Composable
-private fun PlatformRow(entry: PlatformEntry, vm: SettingsViewModel, onEdit: (PlatformEntry) -> Unit) {
+private fun PlatformRow(entry: PlatformEntry, vm: SettingsViewModel, onEdit: () -> Unit) {
     val playerName = entry.settings.playerId?.let(vm::playerName) ?: "Automatic"
+    val games = when (entry.gameCount) { 0 -> "No games"; 1 -> "1 game"; else -> "${entry.gameCount} games" }
     SettingRow(
         title = entry.displayName,
-        description = listOfNotNull(if (entry.gameCount > 0) "${entry.gameCount} games" else null, playerName, entry.settings.coreId).joinToString("   "),
-        value = if (!entry.settings.enabled) "Off" else null,
-        onClick = { onEdit(entry) },
+        description = listOfNotNull(games, playerName, entry.settings.coreId).joinToString("   "),
+        value = when (entry.settings.visibility) {
+            PlatformVisibility.NEVER -> "Hidden"
+            PlatformVisibility.ALWAYS -> "Always shown"
+            PlatformVisibility.AUTO -> if (entry.gameCount == 0) "Not shown" else null
+        },
+        subdued = entry.settings.visibility == PlatformVisibility.AUTO,
+        onClick = onEdit,
     )
+}
+
+private enum class SystemSub { SHOW, PLAYER, CORE, RENAME }
+
+/** One system's options: when it shows, which emulator and core run it, its name and its place. */
+@Composable
+private fun SystemPage(entry: PlatformEntry, canMoveUp: Boolean, canMoveDown: Boolean, vm: SettingsViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var sub by remember { mutableStateOf<SystemSub?>(null) }
+    var installing by remember { mutableStateOf<PlayerStatus?>(null) }
+    val players by produceState<List<PlayerStatus>?>(null, entry.id) { value = vm.playerOptions(entry) }
+    val chosen = players?.firstOrNull { it.definition.id == entry.settings.playerId }
+    val cores = chosen?.definition?.coresFor(entry.id).orEmpty()
+    val games = when (entry.gameCount) { 0 -> "No games yet"; 1 -> "1 game"; else -> "${entry.gameCount} games" }
+    VelaMenuDialog(
+        title = entry.displayName,
+        subtitle = listOf(games, entry.platform.extensions.joinToString(" ") { ".$it" }).filter { it.isNotBlank() }.joinToString("   "),
+        options = buildList {
+            add(MenuOption("show", "Show", description = "${entry.settings.visibility.label} · ${entry.settings.visibility.description}"))
+            add(MenuOption("player", "Emulator", description = entry.settings.playerId?.let(vm::playerName) ?: "Automatic · first installed in the recommended order"))
+            if (cores.isNotEmpty()) add(MenuOption("core", "Core", description = cores.firstOrNull { it.id == entry.settings.coreId }?.name ?: "${cores.first().name} (default)"))
+            add(MenuOption("rename", "Rename", description = if (entry.settings.customName != null) "Catalog name: ${entry.platform.name}" else "Shown as ${entry.platform.name}"))
+            add(MenuOption("up", "Move up", enabled = canMoveUp))
+            add(MenuOption("down", "Move down", enabled = canMoveDown))
+        },
+        onSelect = { opt ->
+            when (opt.id) {
+                "show" -> sub = SystemSub.SHOW
+                "player" -> sub = SystemSub.PLAYER
+                "core" -> sub = SystemSub.CORE
+                "rename" -> sub = SystemSub.RENAME
+                "up" -> vm.movePlatform(entry, -1)
+                "down" -> vm.movePlatform(entry, +1)
+            }
+        },
+        onDismiss = onClose,
+    )
+    when (sub) {
+        SystemSub.SHOW -> VelaMenuDialog(
+            title = "Show ${entry.displayName}",
+            options = PlatformVisibility.entries.map { MenuOption(it.name, it.label, description = it.description, selected = it == entry.settings.visibility) },
+            onSelect = { opt -> vm.setPlatformVisibility(entry, PlatformVisibility.valueOf(opt.id)); sub = null },
+            onDismiss = { sub = null },
+        )
+        SystemSub.PLAYER -> players?.let { options ->
+            VelaMenuDialog(
+                title = "Emulator for ${entry.displayName}",
+                subtitle = "Emulators that are not installed open their store page",
+                options = listOf(MenuOption("auto", "Automatic", description = "First installed emulator in the recommended order", selected = entry.settings.playerId == null)) +
+                    options.map { p ->
+                        MenuOption(
+                            id = p.definition.id.value,
+                            label = p.definition.name,
+                            description = when {
+                                p.installedPackage == null -> "Not installed · get it"
+                                p.definition.coresFor(entry.id).isNotEmpty() -> "Then choose a core"
+                                else -> p.installedPackage
+                            },
+                            selected = p.definition.id == entry.settings.playerId,
+                        )
+                    },
+                onSelect = { opt ->
+                    if (opt.id == "auto") {
+                        vm.setPlatformPlayer(entry, null, null); sub = null
+                    } else {
+                        val status = options.first { it.definition.id.value == opt.id }
+                        when {
+                            status.installedPackage == null -> installing = status
+                            status.definition.coresFor(entry.id).isEmpty() -> { vm.setPlatformPlayer(entry, status.definition.id, null); sub = null }
+                            else -> { vm.setPlatformPlayer(entry, status.definition.id, null); sub = SystemSub.CORE }
+                        }
+                    }
+                },
+                onDismiss = { sub = null },
+            )
+        }
+        SystemSub.CORE -> chosen?.let { player ->
+            VelaMenuDialog(
+                title = "${player.definition.name} core",
+                subtitle = "Download cores inside RetroArch first (Online Updater)",
+                options = cores.map { MenuOption(it.id, it.name, description = it.fileName, selected = it.id == entry.settings.coreId) },
+                onSelect = { opt -> vm.setPlatformPlayer(entry, player.definition.id, opt.id); sub = null },
+                onDismiss = { sub = null },
+            )
+        }
+        SystemSub.RENAME -> TextInputDialog(
+            title = "Rename ${entry.platform.name}",
+            initial = entry.displayName,
+            placeholder = entry.platform.name,
+            confirmLabel = "Save",
+            onConfirm = { vm.renamePlatform(entry, it); sub = null },
+            onDismiss = { sub = null },
+        )
+        null -> Unit
+    }
+    installing?.let { p ->
+        ConfirmDialog(
+            title = "${p.definition.name} is not installed",
+            message = "Get it from its store page, then come back and pick it for ${entry.displayName}.",
+            confirmLabel = "Get it",
+            onConfirm = { openFirst(context, vm.installIntents(p.definition)); installing = null },
+            onDismiss = { installing = null },
+        )
+    }
+}
+
+/** Starts the first intent something on the device can handle (Play Store app, then web, then a site). */
+private fun openFirst(context: android.content.Context, intents: List<android.content.Intent>) {
+    intents.firstOrNull { runCatching { context.startActivity(it) }.isSuccess }
 }
 
 // ---- Emulators --------------------------------------------------------------------------------
@@ -369,12 +457,16 @@ private fun Scope.emulatorsSection(vm: SettingsViewModel) {
             }
         }
         showing?.let { p ->
+            val context = LocalContext.current
             VelaMenuDialog(
                 title = p.definition.name,
                 subtitle = p.definition.notes ?: p.definition.website ?: "",
-                options = p.definition.packages.map { MenuOption(it, it, description = if (it == p.installedPackage) "Installed" else "Not installed", selected = it == p.installedPackage) } +
-                    (if (p.definition.platforms.isNotEmpty()) listOf(MenuOption("platforms", "Systems: " + p.definition.platforms.joinToString(", ") { it.value })) else emptyList()),
-                onSelect = { showing = null },
+                options = buildList {
+                    if (p.installedPackage == null) add(MenuOption("get", "Get it", description = "Opens its store page or website"))
+                    p.definition.packages.forEach { add(MenuOption(it, it, description = if (it == p.installedPackage) "Installed" else "Not installed", selected = it == p.installedPackage)) }
+                    if (p.definition.platforms.isNotEmpty()) add(MenuOption("platforms", "Systems: " + p.definition.platforms.joinToString(", ") { it.value }))
+                },
+                onSelect = { opt -> if (opt.id == "get") openFirst(context, vm.installIntents(p.definition)); showing = null },
                 onDismiss = { showing = null },
             )
         }
@@ -527,20 +619,34 @@ private fun Scope.controllerSection(vm: SettingsViewModel, settings: AppSettings
         }
     }
     item { SectionHeader("Button map") }
-    item { InfoRow("A / B", "Confirm / back") }
-    item { InfoRow("X", "Game menu (also hold confirm); add games on Android, new collection in Collections") }
-    item { InfoRow("Y", "Sort or filter in game lists, favourite in details, quick apps on Android") }
-    item { InfoRow("L1 / R1", "Switch sections in the top bar") }
-    item { InfoRow("L2 / R2", "Switch settings pages") }
-    item { InfoRow("Start", "Display menu in game lists: view and sort") }
+    item { ButtonMapCard() }
 }
 
-/** Reference text in the settings style: it reads like a row but takes no focus and does nothing. */
+/** Reference card: one focusable block (so the page scrolls to it) listing what each button does. */
 @Composable
-private fun InfoRow(title: String, description: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text(title, style = VelaTheme.typography.body, color = VelaTheme.colors.onBackground)
-        Text(description, style = VelaTheme.typography.caption, color = VelaTheme.colors.muted)
+private fun ButtonMapCard() {
+    val interaction = remember { MutableInteractionSource() }
+    val map = listOf(
+        "A / B" to "Confirm / back",
+        "X" to "Game menu (also hold confirm); add games on Android, new collection in Collections",
+        "Y" to "Sort or filter in game lists, favourite in details, quick apps on Android",
+        "L1 / R1" to "Switch sections in the top bar",
+        "L2 / R2" to "Switch settings pages",
+        "Start" to "Display menu in game lists: view and sort",
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .velaFocusable(RoundedCornerShape(12.dp), interaction, onClick = {}, scaleOverride = 1f)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        map.forEach { (button, action) ->
+            Row(verticalAlignment = Alignment.Top) {
+                Text(button, style = VelaTheme.typography.bodyStrong, color = VelaTheme.colors.onBackground, modifier = Modifier.width(96.dp))
+                Text(action, style = VelaTheme.typography.caption, color = VelaTheme.colors.muted)
+            }
+        }
     }
 }
 

@@ -93,7 +93,7 @@ class PlatformsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Null until the first database read: the empty state must not flash (and take the focus) meanwhile. */
-    val platforms: StateFlow<List<PlatformEntry>?> = library.observePlatformsWithGames()
+    val platforms: StateFlow<List<PlatformEntry>?> = library.observeVisiblePlatforms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** A few recent covers and one scene per system, for the showcase cards and the backdrop. */

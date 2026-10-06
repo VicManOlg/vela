@@ -24,6 +24,7 @@ import io.vela.core.model.LibrarySource
 import io.vela.core.model.LibrarySourceId
 import io.vela.core.model.PlatformId
 import io.vela.core.model.PlatformSettings
+import io.vela.core.model.PlatformVisibility
 import io.vela.core.model.PlayerId
 import io.vela.core.model.SourceAccess
 import kotlinx.serialization.builtins.MapSerializer
@@ -111,20 +112,24 @@ private val overridesSerializer = MapSerializer(String.serializer(), String.seri
 
 internal fun PlatformSettingsEntity.toDomain(): PlatformSettings = PlatformSettings(
     platformId = PlatformId(platformId),
-    enabled = enabled,
+    // Rows written before 0.5 only had the flag: off meant hidden.
+    visibility = if (!enabled) PlatformVisibility.NEVER else PlatformVisibility.entries.firstOrNull { it.name == visibility } ?: PlatformVisibility.AUTO,
     playerId = playerId?.let(::PlayerId),
     coreId = coreId,
     launchOverrides = launchOverrides?.let { runCatching { VelaJson.decodeFromString(overridesSerializer, it) }.getOrNull() }.orEmpty(),
     customName = customName,
+    sortOrder = sortOrder,
 )
 
 internal fun PlatformSettings.toEntity(): PlatformSettingsEntity = PlatformSettingsEntity(
     platformId = platformId.value,
-    enabled = enabled,
+    enabled = visibility != PlatformVisibility.NEVER,
     playerId = playerId?.value,
     coreId = coreId,
     launchOverrides = launchOverrides.takeIf { it.isNotEmpty() }?.let { VelaJson.encodeToString(overridesSerializer, it) },
     customName = customName,
+    visibility = visibility.name,
+    sortOrder = sortOrder,
 )
 
 internal fun CollectionWithStats.toDomain(): GameCollection = GameCollection(

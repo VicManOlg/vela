@@ -10,6 +10,7 @@ import io.vela.core.data.repository.AppsRepository
 import io.vela.core.data.repository.CollectionRepository
 import io.vela.core.data.repository.GameRepository
 import io.vela.core.data.repository.LibraryRepository
+import io.vela.core.data.repository.isVisible
 import io.vela.core.data.repository.PlatformEntry
 import io.vela.core.data.usecase.GameActions
 import io.vela.core.data.usecase.GameMenuController
@@ -119,7 +120,7 @@ class HomeViewModel @Inject constructor(
             continuePlaying = continuePlaying,
             recent = recent,
             favorites = l.favorites.withoutQuickApps(),
-            platforms = platforms.filter { it.settings.enabled && it.gameCount > 0 && it.platform.kind == io.vela.core.model.PlatformKind.EMULATED },
+            platforms = platforms.filter { it.isVisible },
             collections = cols,
             android = android,
             quickApps = pinned,

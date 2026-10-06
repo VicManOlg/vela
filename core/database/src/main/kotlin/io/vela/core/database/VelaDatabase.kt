@@ -25,10 +25,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    version = 4,
+    version = 5,
     exportSchema = true,
     // 2 -> 3: game_summaries gains userRating (view only). 3 -> 4: list and franchise indices.
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    // 4 -> 5: platform_settings gains visibility and sortOrder.
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
     entities = [
         GameEntity::class,
         GameFtsEntity::class,

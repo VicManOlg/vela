@@ -20,6 +20,7 @@ import io.vela.core.model.LibrarySource
 import io.vela.core.model.LibrarySourceId
 import io.vela.core.model.MetadataProviderInfo
 import io.vela.core.model.PlatformId
+import io.vela.core.model.PlatformVisibility
 import io.vela.core.model.PlayerDefinition
 import io.vela.core.model.PlayerId
 import io.vela.core.model.ScanProgress
@@ -139,8 +140,25 @@ class SettingsViewModel @Inject constructor(
 
     // ---- Platforms / players ------------------------------------------------------------------
 
-    fun setPlatformEnabled(entry: PlatformEntry, enabled: Boolean) = viewModelScope.launch {
-        library.updatePlatformSettings(entry.settings.copy(enabled = enabled))
+    fun setPlatformVisibility(entry: PlatformEntry, visibility: PlatformVisibility) = viewModelScope.launch {
+        library.updatePlatformSettings(entry.settings.copy(visibility = visibility))
+    }
+
+    /** A blank name, or the catalog's own, clears the custom name. */
+    fun renamePlatform(entry: PlatformEntry, name: String) = viewModelScope.launch {
+        library.updatePlatformSettings(entry.settings.copy(customName = name.trim().takeIf { it.isNotEmpty() && it != entry.platform.name }))
+    }
+
+    fun movePlatform(entry: PlatformEntry, delta: Int) = viewModelScope.launch { library.movePlatform(entry, delta) }
+
+    /** Where to get an emulator that is not installed, best first: Play Store app, Play Store web, its website. */
+    fun installIntents(definition: PlayerDefinition): List<Intent> {
+        val pkg = definition.packages.firstOrNull()
+        return listOfNotNull(
+            pkg?.let { "market://details?id=$it" },
+            pkg?.let { "https://play.google.com/store/apps/details?id=$it" },
+            definition.website,
+        ).map { Intent(Intent.ACTION_VIEW, Uri.parse(it)) }
     }
 
     fun setPlatformPlayer(entry: PlatformEntry, playerId: PlayerId?, coreId: String?) = viewModelScope.launch {

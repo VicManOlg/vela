@@ -1,5 +1,6 @@
 package io.vela.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.DatabaseView
 import androidx.room.Entity
 import androidx.room.Fts4
@@ -9,12 +10,17 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "platform_settings")
 data class PlatformSettingsEntity(
     @PrimaryKey val platformId: String,
+    /** Pre-0.5 flag, kept in step with [visibility] (false = NEVER) so older rows still read. */
     val enabled: Boolean = true,
     val playerId: String? = null,
     val coreId: String? = null,
     /** JSON object of `{key}` template overrides. */
     val launchOverrides: String? = null,
     val customName: String? = null,
+    /** `PlatformVisibility` name. */
+    @ColumnInfo(defaultValue = "AUTO") val visibility: String = "AUTO",
+    /** User order among systems; null means the catalog order. */
+    val sortOrder: Int? = null,
 )
 
 @Entity(tableName = "library_sources", indices = [Index(value = ["uri"], unique = true)])

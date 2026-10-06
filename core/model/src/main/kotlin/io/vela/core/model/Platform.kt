@@ -67,14 +67,23 @@ data class Platform(
     fun accepts(extension: String): Boolean = extension.lowercase() in extensions
 }
 
+/** When a system appears in Home and the Library. */
+enum class PlatformVisibility(val label: String, val description: String) {
+    AUTO("Automatic", "Shown while it has games"),
+    ALWAYS("Always", "Shown even with no games yet"),
+    NEVER("Hidden", "Kept out of Home and the Library"),
+}
+
 /** Per-platform user preferences persisted in the database. */
 data class PlatformSettings(
     val platformId: PlatformId,
-    val enabled: Boolean = true,
+    val visibility: PlatformVisibility = PlatformVisibility.AUTO,
     val playerId: PlayerId? = null,
     /** Libretro core id (for RetroArch-like players) or null for the player's default. */
     val coreId: String? = null,
     /** Free-form overrides merged into the launch template (`{key}` placeholders). */
     val launchOverrides: Map<String, String> = emptyMap(),
     val customName: String? = null,
+    /** Position among the systems once the user reorders them; null keeps the catalog order. */
+    val sortOrder: Int? = null,
 )

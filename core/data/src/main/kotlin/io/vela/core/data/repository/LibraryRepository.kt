@@ -15,6 +15,7 @@ import io.vela.core.model.Platform
 import io.vela.core.model.PlatformId
 import io.vela.core.model.PlatformKind
 import io.vela.core.model.PlatformSettings
+import io.vela.core.model.PlatformVisibility
 import io.vela.core.model.ScanProgress
 import io.vela.core.model.ScanResult
 import io.vela.core.model.SourceAccess
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import io.vela.core.scraper.store.PlatformIconStore
 import kotlinx.coroutines.withContext
@@ -42,6 +44,15 @@ data class PlatformEntry(
     val displayName: String get() = settings.customName ?: platform.name
 }
 
+/**
+ * Whether a system belongs in Home and the Library: never the Android apps entry, never a hidden
+ * one, otherwise while it has games or the user asked for it always. The one rule for every screen.
+ */
+val PlatformEntry.isVisible: Boolean
+    get() = platform.kind != PlatformKind.ANDROID &&
+        settings.visibility != PlatformVisibility.NEVER &&
+        (gameCount > 0 || settings.visibility == PlatformVisibility.ALWAYS)
+
 /** Up to three recent covers and one scene of a system, for its Library card and the backdrop. */
 data class PlatformArt(val covers: List<String>, val background: String?)
 
@@ -59,14 +70,11 @@ class LibraryRepository @Inject constructor(
     val scanProgress: StateFlow<ScanProgress> = scanner.progress
     val isScanning: Boolean get() = scanner.isRunning
 
-    /**
-     * Systems with at least one game, enabled, in catalog order: emulated ones and PC launchers
-     * (Winlator, GameNative). Android apps have their own entry.
-     */
-    fun observePlatformsWithGames(): Flow<List<PlatformEntry>> =
-        observeAllPlatforms().map { list -> list.filter { it.gameCount > 0 && it.settings.enabled && it.platform.kind != PlatformKind.ANDROID } }.distinctUntilChanged()
+    /** The systems Home and the Library show ([PlatformEntry.isVisible]), in the user's order. */
+    fun observeVisiblePlatforms(): Flow<List<PlatformEntry>> =
+        observeAllPlatforms().map { list -> list.filter { it.isVisible } }.distinctUntilChanged()
 
-    /** Every catalog platform with its settings and count (Settings > Platforms). */
+    /** Every catalog platform with its settings and count (Settings > Systems), in the user's order. */
     fun observeAllPlatforms(): Flow<List<PlatformEntry>> =
         combine(gameDao.observePlatformCounts(), libraryDao.observePlatformSettings(), platformIcons.icons) { counts, settings, icons ->
             val countById = counts.associate { it.platformId to it.count }
@@ -79,8 +87,23 @@ class LibraryRepository @Inject constructor(
                     // A system with no console icon of its own shows its launcher app's icon.
                     iconPath = icons[p.id] ?: p.iconPackages.firstOrNull(installedPackages::isInstalled)?.let { "appicon://$it" },
                 )
-            }
+            }.sortedBy { it.settings.sortOrder ?: Int.MAX_VALUE } // stable: unordered ones keep the catalog order
         }.flowOn(dispatchers.io).distinctUntilChanged()
+
+    /**
+     * Moves [entry] one step up ([delta] -1) or down (+1) among the systems. The first move writes
+     * the whole order down, so later moves and new catalog systems have something to slot into.
+     */
+    suspend fun movePlatform(entry: PlatformEntry, delta: Int) = withContext(dispatchers.io) {
+        val ordered = observeAllPlatforms().first().filter { it.platform.kind != PlatformKind.ANDROID }
+        val from = ordered.indexOfFirst { it.id == entry.id }
+        val to = from + delta
+        if (from < 0 || to !in ordered.indices) return@withContext
+        val moved = ordered.toMutableList().apply { add(to, removeAt(from)) }
+        moved.forEachIndexed { index, e ->
+            if (e.settings.sortOrder != index) libraryDao.upsertPlatformSettings(e.settings.copy(sortOrder = index).toEntity())
+        }
+    }
 
     fun observePlatformArt(): Flow<Map<PlatformId, PlatformArt>> = gameDao.observePlatformArt().map { rows ->
         rows.groupBy { it.platformId }.mapKeys { PlatformId(it.key) }.mapValues { (_, list) ->
