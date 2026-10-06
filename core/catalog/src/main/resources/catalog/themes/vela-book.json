@@ -2,6 +2,7 @@
   "id": "vela-book",
   "name": "Vela Book",
   "author": "Vela · inspired by an art book",
+  "description": "Art book: wide scene cards and a page of facts per game",
   "colors": {
     "background": "#FF141414",
     "surface": "#FF1E1E1E",
@@ -17,8 +18,8 @@
     "scrim": "#B3141414"
   },
   "typography": {
-    "displayFamily": "outfit",
-    "bodyFamily": "manrope",
+    "displayFamily": "archivo",
+    "bodyFamily": "atkinson",
     "displaySize": 40,
     "titleSize": 24,
     "headlineSize": 18,
@@ -28,7 +29,11 @@
     "cardRadius": 6,
     "tileRadius": 10,
     "chipRadius": 4,
-    "focusBorderWidth": 2
+    "focusBorderWidth": 2,
+    "panelRadius": 12,
+    "buttonRadius": 8,
+    "tagRadius": 4,
+    "focusRingGap": 4
   },
   "layout": {
     "cardWidth": 150,

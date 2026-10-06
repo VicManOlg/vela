@@ -78,7 +78,7 @@ class CatalogTest {
     @Test
     fun `themes load`() {
         val themes = ThemeCatalog()
-        assertThat(themes.themes.map { it.id }).containsAtLeast("vela-night", "vela-ember", "vela-mono")
+        assertThat(themes.themes.map { it.id }).containsAtLeast("vela-night", "vela-wave", "vela-arcade")
         assertThat(themes.default.id).isEqualTo(ThemeCatalog.DEFAULT_ID)
     }
 }

@@ -85,7 +85,7 @@ private val backgroundSwatches = listOf(
     Swatch("#FFE8F0FF", "Ice"), Swatch("#FFFFFFFF", "White"),
 )
 
-private val fontChoices = listOf("outfit" to "Outfit", "manrope" to "Manrope", "system" to "System", "serif" to "Serif", "mono" to "Monospace")
+private val fontChoices = listOf("archivo" to "Archivo", "atkinson" to "Atkinson Hyperlegible", "outfit" to "Outfit", "manrope" to "Manrope", "system" to "System", "serif" to "Serif", "mono" to "Monospace")
 private val backgroundModes = listOf(
     Triple("system", "System", "One image per system: yours, else its most played game's scene. Lightest"),
     Triple("stage", "Stage", "The focused game's scene on the right, its blurred colours everywhere"),
@@ -125,14 +125,31 @@ private fun pct(v: Float) = "${(v * 100).roundToInt()}%"
  */
 internal fun LazyListScope.themeSection(vm: SettingsViewModel, settings: AppSettings) {
     val o = settings.appearance
-    val base = vm.themeById(settings.themeId)
+    val base = vm.baseTheme(settings)
     val eff = base.applying(o)
     val set: ((AppearanceOverrides) -> AppearanceOverrides) -> Unit = { vm.updateAppearance(it) }
 
     item(key = "row1") {
         val allThemes by vm.themes.themes.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { vm.reloadThemes() }
-        ThemeCarousel(allThemes, settings.themeId, onSelect = vm::selectTheme)
+        ThemeCarousel(allThemes, base.id, onSelect = vm::selectTheme)
+    }
+    if (base.schemes.size > 1) {
+        item(key = "row1scheme") {
+            val structural = vm.themeById(base.id)
+            val current = structural.schemes.firstOrNull { it.id == settings.themeSchemeId || (settings.themeSchemeId == null && it === structural.schemes.first()) }
+                ?: structural.schemes.first()
+            var picking by remember { mutableStateOf(false) }
+            SettingRow("Colour scheme", description = "${structural.name} comes in ${structural.schemes.size} palettes; the structure stays", value = current.name, onClick = { picking = true })
+            if (picking) {
+                VelaMenuDialog(
+                    "Colour scheme",
+                    structural.schemes.mapIndexed { i, sch -> MenuOption(sch.id, sch.name, description = if (i == 0) "As ${structural.name} shipped" else null, selected = sch.id == current.id) },
+                    onSelect = { opt -> vm.selectScheme(opt.id.takeIf { it != structural.schemes.first().id }); picking = false },
+                    onDismiss = { picking = false },
+                )
+            }
+        }
     }
     item(key = "row2") {
         // Always present so the list never shifts under the focused row; disabled when there is nothing to undo.
@@ -149,9 +166,6 @@ internal fun LazyListScope.themeSection(vm: SettingsViewModel, settings: AppSett
 
     // ---- Colours
     item(key = "row3") { SectionHeader("Colours") }
-    item(key = "row4") {
-        SwatchSetting("Accent colour", "Focus rings, highlights, selected values", accentSwatches, o.accent, base.colors.accent) { hex -> set { it.copy(accent = hex) } }
-    }
     item(key = "row4") {
         SwatchSetting("Accent colour", "Focus rings, highlights, selected values", accentSwatches, o.accent, base.colors.accent) { hex -> set { it.copy(accent = hex) } }
     }
@@ -178,14 +192,6 @@ internal fun LazyListScope.themeSection(vm: SettingsViewModel, settings: AppSett
             onChange = { v -> set { it.copy(backgroundMode = v) } },
         )
     }
-    item(key = "row9") {
-        ChoiceSetting(
-            title = "Scene", description = "What is painted behind everything",
-            current = o.backgroundMode, themeDefault = base.background.mode,
-            options = backgroundModes.map { (k, l, d) -> ChoiceOption(k, l, d) },
-            onChange = { v -> set { it.copy(backgroundMode = v) } },
-        )
-    }
     val sceneHasArt = eff.background.mode == "hero" || eff.background.mode == "artwork" || eff.background.mode == "stage" || eff.background.mode == "system"
     item(key = "row10") {
         StepperSetting("Blur", "Softens the scene; 0 keeps it sharp", eff.background.blurRadius, o.backgroundBlur != null, base.background.blurRadius, 0f..60f, 4f, { "${it.roundToInt()}" }, enabled = sceneHasArt, presets = listOf(0f, 12f, 24f, 40f, 60f)) { v -> set { it.copy(backgroundBlur = v) } }
@@ -200,9 +206,6 @@ internal fun LazyListScope.themeSection(vm: SettingsViewModel, settings: AppSett
     // ---- Cards
     // ---- Cards
     item(key = "row13") { SectionHeader("Cards") }
-    item(key = "row14") {
-        StepperSetting("Card size", "Width of a cover on Home and in rails", eff.layout.cardWidth, o.cardWidth != null, base.layout.cardWidth, 100f..220f, 10f, { "${it.roundToInt()}" }, presets = listOf(120f, 150f, 175f, 200f)) { v -> set { it.copy(cardWidth = v) } }
-    }
     item(key = "row14") {
         StepperSetting("Card size", "Width of a cover on Home and in rails", eff.layout.cardWidth, o.cardWidth != null, base.layout.cardWidth, 100f..220f, 10f, { "${it.roundToInt()}" }, presets = listOf(120f, 150f, 175f, 200f)) { v -> set { it.copy(cardWidth = v) } }
     }
@@ -239,9 +242,6 @@ internal fun LazyListScope.themeSection(vm: SettingsViewModel, settings: AppSett
     item(key = "row21") {
         ChoiceSetting("Headline font", "Titles and big numbers", o.displayFont, base.typography.displayFamily, fontChoices.map { (k, l) -> ChoiceOption(k, l) }, onChange = { v -> set { it.copy(displayFont = v) } })
     }
-    item(key = "row21") {
-        ChoiceSetting("Headline font", "Titles and big numbers", o.displayFont, base.typography.displayFamily, fontChoices.map { (k, l) -> ChoiceOption(k, l) }, onChange = { v -> set { it.copy(displayFont = v) } })
-    }
     item(key = "row22") {
         ChoiceSetting("Body font", "Descriptions, labels and settings", o.bodyFont, base.typography.bodyFamily, fontChoices.map { (k, l) -> ChoiceOption(k, l) }, onChange = { v -> set { it.copy(bodyFont = v) } })
     }
@@ -252,26 +252,8 @@ internal fun LazyListScope.themeSection(vm: SettingsViewModel, settings: AppSett
     item(key = "row26") {
         StepperSetting("Panel opacity", "How solid glass panels look", eff.effects.panelAlpha, o.panelAlpha != null, base.effects.panelAlpha, 0.3f..1f, 0.05f, ::pct, enabled = eff.effects.glassPanels, presets = listOf(0.5f, 0.62f, 0.8f, 0.95f)) { v -> set { it.copy(panelAlpha = v) } }
     }
-    item(key = "row26") {
-        StepperSetting("Panel opacity", "How solid glass panels look", eff.effects.panelAlpha, o.panelAlpha != null, base.effects.panelAlpha, 0.3f..1f, 0.05f, ::pct, enabled = eff.effects.glassPanels, presets = listOf(0.5f, 0.62f, 0.8f, 0.95f)) { v -> set { it.copy(panelAlpha = v) } }
-    }
     item(key = "row27") { TriSwitch("Card shadow", "Drop shadow under the focused card", o.cardShadow, base.effects.cardShadow) { v -> set { it.copy(cardShadow = v) } } }
     item(key = "row28") { TriSwitch("Focus glow", "Soft coloured halo around the focused card", o.focusGlow, base.effects.focusGlow) { v -> set { it.copy(focusGlow = v) } } }
-    item(key = "row29") { SettingRow("Reduce motion", description = "Turns off scaling, parallax, drift and crossfades", checked = settings.reduceMotion, onClick = { vm.update { it.copy(reduceMotion = !it.reduceMotion) } }) }
-
-    // ---- Layout
-    item(key = "row30") { SectionHeader("Layout") }
-    item(key = "row31") {
-        EnumSetting("Home layout", HomeLayout.entries, settings.homeLayout, { it.label }, { it.description }, themeHint = base.layout.homeLayout?.let { k -> HomeLayout.entries.firstOrNull { it.name.equals(k, ignoreCase = true) }?.label } ?: HomeLayout.RAILS.label) { v -> vm.update { it.copy(homeLayout = v) } }
-    }
-    item(key = "row28") { TriSwitch("Focus glow", "Soft coloured halo around the focused card", o.focusGlow, base.effects.focusGlow) { v -> set { it.copy(focusGlow = v) } } }
-    item(key = "row29") { SettingRow("Reduce motion", description = "Turns off scaling, parallax, drift and crossfades", checked = settings.reduceMotion, onClick = { vm.update { it.copy(reduceMotion = !it.reduceMotion) } }) }
-
-    // ---- Layout
-    item(key = "row30") { SectionHeader("Layout") }
-    item(key = "row31") {
-        EnumSetting("Home layout", HomeLayout.entries, settings.homeLayout, { it.label }, { it.description }, themeHint = base.layout.homeLayout?.let { k -> HomeLayout.entries.firstOrNull { it.name.equals(k, ignoreCase = true) }?.label } ?: HomeLayout.RAILS.label) { v -> vm.update { it.copy(homeLayout = v) } }
-    }
 
     // ---- Screen
     item(key = "row36") { SectionHeader("Screen") }
@@ -295,7 +277,7 @@ internal fun LazyListScope.themeSection(vm: SettingsViewModel, settings: AppSett
 
 /** Layout: what the Home, the systems view, the game lists and the shell look like. THEME follows the active theme. */
 internal fun LazyListScope.layoutSection(vm: SettingsViewModel, settings: AppSettings) {
-    val base = vm.themeById(settings.themeId)
+    val base = vm.baseTheme(settings)
     item(key = "lay0") {
         val picks = countLayoutPicks(settings)
         SettingRow(
@@ -333,7 +315,7 @@ internal fun LazyListScope.layoutSection(vm: SettingsViewModel, settings: AppSet
 /** Interface: size, what the status row shows, sounds and motion. Plain preferences, not part of any theme. */
 internal fun LazyListScope.interfaceSection(vm: SettingsViewModel, settings: AppSettings) {
     val o = settings.appearance
-    val base = vm.themeById(settings.themeId)
+    val base = vm.baseTheme(settings)
     val set: ((AppearanceOverrides) -> AppearanceOverrides) -> Unit = { vm.updateAppearance(it) }
     item(key = "ui0") { SectionHeader("Size") }
     item(key = "row37") {
@@ -350,39 +332,10 @@ internal fun LazyListScope.interfaceSection(vm: SettingsViewModel, settings: App
     item(key = "row45") {
         StepperSetting("Sound volume", null, settings.uiSoundVolume, true, 0.5f, 0.1f..1f, 0.1f, ::pct, enabled = settings.uiSounds, presets = listOf(0.25f, 0.5f, 0.75f, 1f)) { v -> vm.update { it.copy(uiSoundVolume = v ?: 0.5f) } }
     }
-    item(key = "row41") { SettingRow("Show clock", checked = settings.showClock, onClick = { vm.update { it.copy(showClock = !it.showClock) } }) }
-    item(key = "row42") { SettingRow("Show battery", checked = settings.showBattery, onClick = { vm.update { it.copy(showBattery = !it.showBattery) } }) }
-
-    // ---- Sound
-    item(key = "row43") { SectionHeader("Sound") }
-    item(key = "row44") { SettingRow("Interface sounds", description = "Ticks on focus, chimes on confirm and back, a swell when a game launches", checked = settings.uiSounds, onClick = { vm.update { it.copy(uiSounds = !it.uiSounds) } }) }
-    item(key = "row45") {
-        StepperSetting("Sound volume", null, settings.uiSoundVolume, true, 0.5f, 0.1f..1f, 0.1f, ::pct, enabled = settings.uiSounds, presets = listOf(0.25f, 0.5f, 0.75f, 1f)) { v -> vm.update { it.copy(uiSoundVolume = v ?: 0.5f) } }
-    }
-    item(key = "row42") { SettingRow("Show battery", checked = settings.showBattery, onClick = { vm.update { it.copy(showBattery = !it.showBattery) } }) }
-
-    // ---- Sound
-    item(key = "row43") { SectionHeader("Sound") }
-    item(key = "row44") { SettingRow("Interface sounds", description = "Ticks on focus, chimes on confirm and back, a swell when a game launches", checked = settings.uiSounds, onClick = { vm.update { it.copy(uiSounds = !it.uiSounds) } }) }
-    item(key = "row45") {
-        StepperSetting("Sound volume", null, settings.uiSoundVolume, true, 0.5f, 0.1f..1f, 0.1f, ::pct, enabled = settings.uiSounds, presets = listOf(0.25f, 0.5f, 0.75f, 1f)) { v -> vm.update { it.copy(uiSoundVolume = v ?: 0.5f) } }
-    }
-    item(key = "row43") { SectionHeader("Sound") }
-    item(key = "row44") { SettingRow("Interface sounds", description = "Ticks on focus, chimes on confirm and back, a swell when a game launches", checked = settings.uiSounds, onClick = { vm.update { it.copy(uiSounds = !it.uiSounds) } }) }
-    item(key = "row45") {
-        StepperSetting("Sound volume", null, settings.uiSoundVolume, true, 0.5f, 0.1f..1f, 0.1f, ::pct, enabled = settings.uiSounds, presets = listOf(0.25f, 0.5f, 0.75f, 1f)) { v -> vm.update { it.copy(uiSoundVolume = v ?: 0.5f) } }
-    }
-    item(key = "row45") {
-        StepperSetting("Sound volume", null, settings.uiSoundVolume, settings.uiSoundVolume != 0.5f, 0.5f, 0.1f..1f, 0.1f, ::pct, enabled = settings.uiSounds, presets = listOf(0.25f, 0.5f, 0.75f, 1f)) { v -> vm.update { it.copy(uiSoundVolume = v ?: 0.5f) } }
-    }
     item(key = "ui2") { SectionHeader("Motion") }
     item(key = "row29") { SettingRow("Reduce motion", description = "Turns off scaling, parallax, drift and crossfades", checked = settings.reduceMotion, onClick = { vm.update { it.copy(reduceMotion = !it.reduceMotion) } }) }
 
     // ---- Layout
-    item(key = "row30") { SectionHeader("Layout") }
-    item(key = "row31") {
-        EnumSetting("Home layout", HomeLayout.entries, settings.homeLayout, { it.label }, { it.description }, themeHint = base.layout.homeLayout?.let { k -> HomeLayout.entries.firstOrNull { it.name.equals(k, ignoreCase = true) }?.label } ?: HomeLayout.RAILS.label) { v -> vm.update { it.copy(homeLayout = v) } }
-    }
 }
 
 /** Appearance tweaks plus Layout picks: everything "Reset to theme" undoes. */
@@ -600,8 +553,8 @@ private fun ThemePreviewCard(spec: ThemeSpec, selected: Boolean, onClick: () -> 
         Spacer(Modifier.height(6.dp))
         Text(spec.name, style = VelaTheme.typography.bodyStrong, color = if (selected || focused) ui.onBackground else ui.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
         Text(
-            listOfNotNull(layoutName, if (!spec.layout.showTabs) "no tabs" else null, spec.author.takeIf { it.isNotBlank() }?.substringBefore(" · ")).joinToString(" · "),
-            style = VelaTheme.typography.caption, color = ui.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
+            spec.description.ifBlank { listOfNotNull(layoutName, if (!spec.layout.showTabs) "no tabs" else null).joinToString(" · ") },
+            style = VelaTheme.typography.caption, color = ui.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
         )
     }
 }

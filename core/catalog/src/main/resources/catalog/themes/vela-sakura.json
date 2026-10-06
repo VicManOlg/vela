@@ -2,6 +2,7 @@
   "id": "vela-sakura",
   "name": "Vela Sakura",
   "author": "Vela · spring blossom",
+  "description": "Spring blossom: a carousel of covers, one row of large art, rounded and light",
   "colors": {
     "background": "#FFFFF1F4",
     "surface": "#FFFFFFFF",
@@ -17,8 +18,8 @@
     "scrim": "#59FFF1F4"
   },
   "typography": {
-    "displayFamily": "outfit",
-    "bodyFamily": "manrope",
+    "displayFamily": "archivo",
+    "bodyFamily": "atkinson",
     "displaySize": 42,
     "titleSize": 24,
     "letterSpacingDisplay": -0.02
@@ -27,7 +28,11 @@
     "cardRadius": 22,
     "tileRadius": 26,
     "chipRadius": 999,
-    "focusBorderWidth": 3
+    "focusBorderWidth": 3,
+    "panelRadius": 28,
+    "buttonRadius": 16,
+    "tagRadius": 10,
+    "focusRingGap": 4
   },
   "layout": {
     "cardWidth": 150,
@@ -37,7 +42,7 @@
     "gridColumns": 6,
     "homeLayout": "carousel",
     "libraryLayout": "showcase",
-    "libraryView": "hero"
+    "libraryView": "showcase"
   },
   "motion": {
     "focusScale": 1.08,

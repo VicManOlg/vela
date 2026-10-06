@@ -54,7 +54,7 @@ class AppViewModel @Inject constructor(
     /** The chosen theme with the user's Appearance tweaks on top; `gridColumns` predates the overrides and still counts. */
     val theme: StateFlow<ThemeSpec> = combine(settings.settings, themes.catalog) { s, catalog ->
         val overrides = if (s.appearance.gridColumns == null && s.gridColumns > 0) s.appearance.copy(gridColumns = s.gridColumns) else s.appearance
-        catalog.byId(s.themeId).applying(overrides)
+        catalog.resolve(s.themeId, s.themeSchemeId).applying(overrides)
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, themes.catalog.value.default)
 

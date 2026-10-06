@@ -134,6 +134,8 @@ object HomeRailListSerializer : KSerializer<List<HomeRail>> {
 data class AppSettings(
     val setupCompleted: Boolean = false,
     val themeId: String = "vela-night",
+    /** One of the theme's colour schemes; null is the theme as shipped. */
+    val themeSchemeId: String? = null,
     val storageMode: StorageMode = StorageMode.ALL_FILES,
     val scanOnStartup: Boolean = true,
     val showHiddenGames: Boolean = false,

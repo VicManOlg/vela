@@ -2,6 +2,7 @@
   "id": "vela-night",
   "name": "Vela Night",
   "author": "Vela",
+  "description": "Harbour lantern: navy, one amber focus, the focused game's scene as the stage",
   "colors": {
     "background": "#FF0B1626",
     "surface": "#FF13223A",
@@ -37,9 +38,153 @@
     "focusBorderWidth": 3,
     "focusRingGap": 4
   },
-  "motion": { "focusScale": 1.1, "backgroundCrossfadeMs": 520 },
-  "layout": { "homeLayout": "spotlight", "railSpacing": 18, "cardLabels": "never" },
-  "background": { "mode": "stage", "blurRadius": 0, "dim": 0.32, "saturation": 1.15 },
-  "effects": { "glassPanels": true, "panelAlpha": 0.62, "focusGlow": true, "videoPreviews": true, "dynamicAccent": false, "artworkTint": true },
-  "platformIcons": { "set": "systematic" }
+  "motion": {
+    "focusScale": 1.1,
+    "backgroundCrossfadeMs": 520
+  },
+  "layout": {
+    "homeLayout": "spotlight",
+    "railSpacing": 18,
+    "cardLabels": "never"
+  },
+  "background": {
+    "mode": "stage",
+    "blurRadius": 0,
+    "dim": 0.32,
+    "saturation": 1.15
+  },
+  "effects": {
+    "glassPanels": true,
+    "panelAlpha": 0.62,
+    "focusGlow": true,
+    "videoPreviews": true,
+    "dynamicAccent": false,
+    "artworkTint": true
+  },
+  "platformIcons": {
+    "set": "systematic"
+  },
+  "schemes": [
+    {
+      "id": "night",
+      "name": "Night",
+      "colors": {
+        "background": "#FF0B1626",
+        "surface": "#FF13223A",
+        "surfaceElevated": "#FF1D3150",
+        "accent": "#FF6FD3C7",
+        "accentSecondary": "#FF3D8FA8",
+        "onBackground": "#FFF3EEE2",
+        "onSurface": "#FFF3EEE2",
+        "muted": "#FF93A3BC",
+        "focusRing": "#FFFFB547",
+        "focusGlow": "#FFFFB547",
+        "danger": "#FFFF6B6B",
+        "success": "#FF6FD3C7",
+        "scrim": "#990B1626"
+      }
+    },
+    {
+      "id": "day",
+      "name": "Day",
+      "colors": {
+        "background": "#FFF3F5F9",
+        "surface": "#FFFFFFFF",
+        "surfaceElevated": "#FFE6EAF2",
+        "accent": "#FF1F6FEB",
+        "accentSecondary": "#FF3D7BFF",
+        "onBackground": "#FF0E1424",
+        "onSurface": "#FF1A2233",
+        "muted": "#FF5B6577",
+        "focusRing": "#FF0E1424",
+        "danger": "#FFD63A4A",
+        "success": "#FF1E9E6A",
+        "scrim": "#66F3F5F9"
+      },
+      "background": {
+        "mode": "system",
+        "blurRadius": 0,
+        "dim": 0.72,
+        "saturation": 1.0
+      },
+      "effects": {
+        "glassPanels": true,
+        "panelAlpha": 0.8,
+        "cardShadow": true,
+        "focusGlow": false,
+        "dynamicAccent": false,
+        "artworkTint": false
+      }
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "colors": {
+        "background": "#FF0F0806",
+        "surface": "#FF1C110C",
+        "surfaceElevated": "#FF2A1912",
+        "accent": "#FFFFB347",
+        "accentSecondary": "#FFFF6B35",
+        "onBackground": "#FFFFF4EA",
+        "onSurface": "#FFF3E3D3",
+        "muted": "#FFA98F7A",
+        "focusRing": "#FFFFE7C2",
+        "danger": "#FFFF5C6C",
+        "success": "#FF8FE388",
+        "scrim": "#990A0503"
+      },
+      "background": {
+        "mode": "system",
+        "blurRadius": 0,
+        "dim": 0.55,
+        "saturation": 1.25
+      },
+      "effects": {
+        "glassPanels": true,
+        "panelAlpha": 0.7,
+        "cardShadow": true,
+        "focusGlow": true,
+        "dynamicAccent": false,
+        "artworkTint": true
+      }
+    },
+    {
+      "id": "mono",
+      "name": "Mono",
+      "colors": {
+        "background": "#FF000000",
+        "surface": "#FF111111",
+        "surfaceElevated": "#FF1E1E1E",
+        "accent": "#FFFFFFFF",
+        "accentSecondary": "#FFBDBDBD",
+        "onBackground": "#FFFFFFFF",
+        "onSurface": "#FFEDEDED",
+        "muted": "#FF8C8C8C",
+        "focusRing": "#FFFFFFFF",
+        "danger": "#FFFF5C6C",
+        "success": "#FF5CE0A8",
+        "scrim": "#B3000000"
+      },
+      "background": {
+        "mode": "system",
+        "blurRadius": 30,
+        "dim": 0.7,
+        "saturation": 0,
+        "staticColor": "#FF000000"
+      },
+      "effects": {
+        "glassPanels": false,
+        "panelAlpha": 1.0,
+        "cardShadow": false,
+        "focusGlow": false,
+        "dynamicAccent": false,
+        "artworkTint": false
+      },
+      "platformIcons": {
+        "set": "monochrome",
+        "tint": true,
+        "alpha": 0.9
+      }
+    }
+  ]
 }

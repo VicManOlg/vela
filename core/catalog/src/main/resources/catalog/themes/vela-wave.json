@@ -2,6 +2,7 @@
   "id": "vela-wave",
   "name": "Vela Wave",
   "author": "Vela · inspired by a cross-media bar",
+  "description": "Cross-media bar: systems stacked on the left, titles listed on the right",
   "colors": {
     "background": "#FF000814",
     "surface": "#FF0A1426",
@@ -17,8 +18,8 @@
     "scrim": "#B3000814"
   },
   "typography": {
-    "displayFamily": "outfit",
-    "bodyFamily": "manrope",
+    "displayFamily": "archivo",
+    "bodyFamily": "atkinson",
     "displaySize": 40,
     "titleSize": 22,
     "letterSpacingDisplay": 0.0
@@ -27,7 +28,11 @@
     "cardRadius": 6,
     "tileRadius": 8,
     "chipRadius": 999,
-    "focusBorderWidth": 2
+    "focusBorderWidth": 2,
+    "panelRadius": 12,
+    "buttonRadius": 8,
+    "tagRadius": 4,
+    "focusRingGap": 4
   },
   "layout": {
     "cardWidth": 140,
@@ -37,7 +42,7 @@
     "gridColumns": 7,
     "homeLayout": "strip",
     "libraryLayout": "wheel",
-    "libraryView": "showcase"
+    "libraryView": "list"
   },
   "motion": {
     "focusScale": 1.1,
@@ -63,5 +68,56 @@
     "set": "monochrome",
     "tint": true,
     "alpha": 0.95
-  }
+  },
+  "schemes": [
+    {
+      "id": "wave",
+      "name": "Wave",
+      "colors": {
+        "background": "#FF000814",
+        "surface": "#FF0A1426",
+        "surfaceElevated": "#FF142140",
+        "accent": "#FFE6F0FF",
+        "accentSecondary": "#FF3A6EA5",
+        "onBackground": "#FFFFFFFF",
+        "onSurface": "#FFE8EEF8",
+        "muted": "#FF8797B5",
+        "focusRing": "#FFFFFFFF",
+        "danger": "#FFFF5C6C",
+        "success": "#FF5CE0A8",
+        "scrim": "#B3000814"
+      }
+    },
+    {
+      "id": "azure",
+      "name": "Azure",
+      "colors": {
+        "background": "#FF060B1A",
+        "surface": "#FF0F1730",
+        "surfaceElevated": "#FF18244A",
+        "accent": "#FF3D8BFF",
+        "accentSecondary": "#FF7AA9FF",
+        "onBackground": "#FFF4F7FF",
+        "onSurface": "#FFE4EBFF",
+        "muted": "#FF8FA0C7",
+        "focusRing": "#FFFFFFFF",
+        "danger": "#FFFF5C6C",
+        "success": "#FF4CD6A2",
+        "scrim": "#8C060B1A"
+      },
+      "background": {
+        "mode": "system",
+        "blurRadius": 0,
+        "dim": 0.58,
+        "saturation": 1.1
+      },
+      "effects": {
+        "glassPanels": true,
+        "panelAlpha": 0.5,
+        "cardShadow": true,
+        "focusGlow": true,
+        "videoPreviews": true
+      }
+    }
+  ]
 }

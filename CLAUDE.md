@@ -25,13 +25,33 @@ first, touch supported everywhere. Public repo: https://github.com/VicManOlg/vel
   (every old install stored GRID there) and is no longer read. Systems views live in
   `feature/library` (`SystemStage.kt`, `PlatformsScreen.kt`, `SystemViews.kt`), game views in
   `GameGridScreen.kt` + `GameViews.kt`; a new enum value needs its `when` branch there and a
-  bundled theme that uses it (see `ThemeLayoutsTest`).
+  bundled theme that uses it (`ThemeLayoutsTest` checks every value is used).
+- Nine structural themes, one family: every bundled theme sets `description`, the family tokens
+  (`focusRingGap`, `panelRadius`, `buttonRadius`, `tagRadius`) and Atkinson as body font
+  (`ThemeLayoutsTest` enforces it). Palettes are `ThemeSpec.schemes` (ES-DE style colour schemes;
+  the first is the theme as shipped); the user picks one with `AppSettings.themeSchemeId`.
+  Day/Ember/Mono are schemes of Night, Azure of Wave, Pixel of Arcade; their old ids resolve
+  through `ThemeCatalog.legacy` / `resolve(themeId, schemeId)`. Picking a theme resets the
+  Appearance overrides and the Layout picks (`SettingsViewModel.selectTheme`): a theme shows as
+  designed, and "Reset to theme" undoes both.
 - The user's look tweaks live in `AppSettings.appearance` (`AppearanceOverrides`, every field
   nullable = "theme's value") and are applied once, in `AppViewModel.theme`, through
   `ThemeSpec.applying`. Screens keep reading `VelaTheme`; never apply overrides elsewhere. A new
   tunable means: a field in `ThemeSpec` (so themes can set it), a nullable field in
   `AppearanceOverrides`, one line in `applying`, one row in `AppearanceSection.kt`.
   Settings rows need stable `item(key = …)`; an inserted row without one steals the focus.
+- Settings sections (`SettingsSection`): Library, Systems, Emulators, Metadata, Theme (picker,
+  scheme, overrides, theme files), Layout (Home/systems/library views, tab bar), Interface (size,
+  status row, sound, motion), Controller, Android apps, Advanced (home app, storage, about). Theme
+  overrides go in Theme, plain preferences in Interface; never mix them. Metadata shows only the
+  chosen provider's account rows. A row that does nothing does not exist: either wire it or drop
+  it (reference text is one focusable card, like Controller > Button map).
+- Systems: `platform_settings.visibility` (AUTO / ALWAYS / NEVER) and `sortOrder`;
+  `PlatformEntry.isVisible` in `LibraryRepository` is the one rule Home and the Library share
+  (`observeVisiblePlatforms()`); never filter systems elsewhere. Settings > Systems lists the shown
+  ones in the user's order, then the rest; a system's page has Show, Emulator, Core, Rename, Move.
+  Emulators that are not installed open their store page (`installIntents`). The user's own
+  `players.json` lives in `filesDir` (`UserPlayers`) and merges into `PlayerCatalog` at start.
 - Compose: animated values are read in `graphicsLayer` / `draw` lambdas, not in composition.
   `clickable` alone is not focusable on touch devices; use `velaFocusable` (sounds, ring, glow).
   Touch-only targets use `pointerInput` tap gestures. Dialogs consume gamepad buttons.
@@ -90,6 +110,11 @@ Perf/release builds do not log (Timber is planted only in debug).
   and give `adb push` Windows-style local paths (`C:/...`).
 - Test ROMs are empty placeholder files under `/sdcard/ROMs/<system>/`; the scanner only needs names.
 - Samsung Galaxy A54 (serial `RZCW320TXYE`, Android 16) runs the perf build with real data.
+- Odin 3 (serial `3bbfa807`, Android 15, 1920x1080) runs the **release** build with the owner's real
+  library. Before `adb install -r`, pull the installed APK to `dist/backup/`. Blind `input keyevent`
+  runs there have launched games and toggled a ROM folder: screenshot before every A or B, wait
+  ~6 s after launch (the first D-pad press only seats focus on an empty list), and tap the screen
+  if the OLED "anti-image-retention" overlay eats input. `svc power stayon usb` keeps it awake.
 - Frame cost is measured from `dumpsys gfxinfo <pkg> framestats` (SyncQueued - HandleInputStart);
   the emulator's total frame time is dominated by its software GPU and is not meaningful.
 

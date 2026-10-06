@@ -55,6 +55,9 @@ class ThemeRepository @Inject constructor(
 
     fun byId(id: String): ThemeSpec = catalog.value.byId(id)
 
+    /** The theme for a stored choice, wearing its scheme; ids folded into schemes (0.5) resolve too. */
+    fun resolve(themeId: String, schemeId: String?): ThemeSpec = catalog.value.resolve(themeId, schemeId)
+
     fun reload() {
         scope.launch(dispatchers.io) { fileThemes.value = readFolder() }
     }

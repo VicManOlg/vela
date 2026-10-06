@@ -2,6 +2,7 @@
   "id": "vela-deck",
   "name": "Vela Deck",
   "author": "Vela · inspired by a PC handheld",
+  "description": "PC handheld: columns of systems, the focused game's scene up top",
   "colors": {
     "background": "#FF0E141B",
     "surface": "#FF1B2838",
@@ -11,14 +12,14 @@
     "onBackground": "#FFF3F7FA",
     "onSurface": "#FFDCE5EE",
     "muted": "#FF8BA2B5",
-    "focusRing": "#FFFFFFFF",
+    "focusRing": "#FF66C0F4",
     "danger": "#FFFF5C6C",
     "success": "#FF5CE0A8",
     "scrim": "#990E141B"
   },
   "typography": {
-    "displayFamily": "outfit",
-    "bodyFamily": "manrope",
+    "displayFamily": "archivo",
+    "bodyFamily": "atkinson",
     "displaySize": 40,
     "titleSize": 23
   },
@@ -26,7 +27,11 @@
     "cardRadius": 8,
     "tileRadius": 10,
     "chipRadius": 6,
-    "focusBorderWidth": 3
+    "focusBorderWidth": 3,
+    "panelRadius": 14,
+    "buttonRadius": 10,
+    "tagRadius": 6,
+    "focusRingGap": 4
   },
   "layout": {
     "cardWidth": 150,

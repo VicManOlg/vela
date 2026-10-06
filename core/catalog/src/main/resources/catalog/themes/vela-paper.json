@@ -2,6 +2,7 @@
   "id": "vela-paper",
   "name": "Vela Paper",
   "author": "Vela · a printed catalogue",
+  "description": "Printed catalogue: rails, columns and a dense table on cream",
   "colors": {
     "background": "#FFF6F1E7",
     "surface": "#FFFFFCF5",
@@ -18,7 +19,7 @@
   },
   "typography": {
     "displayFamily": "serif",
-    "bodyFamily": "manrope",
+    "bodyFamily": "atkinson",
     "displaySize": 44,
     "titleSize": 26,
     "headlineSize": 19,
@@ -28,7 +29,11 @@
     "cardRadius": 2,
     "tileRadius": 4,
     "chipRadius": 4,
-    "focusBorderWidth": 2
+    "focusBorderWidth": 2,
+    "panelRadius": 4,
+    "buttonRadius": 2,
+    "tagRadius": 2,
+    "focusRingGap": 4
   },
   "layout": {
     "cardWidth": 140,

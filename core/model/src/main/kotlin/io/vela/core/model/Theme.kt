@@ -20,7 +20,36 @@ data class ThemeSpec(
     val background: ThemeBackground = ThemeBackground(),
     val effects: ThemeEffects = ThemeEffects(),
     val platformIcons: ThemePlatformIcons = ThemePlatformIcons(),
+    /** One line under the name in the picker: what this theme is about. */
+    val description: String = "",
+    /**
+     * Palettes the theme offers, like ES-DE colour schemes; the first is the one it ships with.
+     * A scheme swaps colours (and, when it says so, the background scene, effects and icon set)
+     * while the structure, type and shapes stay the theme's. Empty: the theme is its own palette.
+     */
+    val schemes: List<ThemeScheme> = emptyList(),
 )
+
+@Serializable
+data class ThemeScheme(
+    val id: String,
+    val name: String,
+    val colors: ThemeColors,
+    val background: ThemeBackground? = null,
+    val effects: ThemeEffects? = null,
+    val platformIcons: ThemePlatformIcons? = null,
+)
+
+/** The theme wearing one of its schemes; an unknown or null id keeps the theme as shipped. */
+fun ThemeSpec.withScheme(id: String?): ThemeSpec {
+    val s = schemes.firstOrNull { it.id == id } ?: return this
+    return copy(
+        colors = s.colors,
+        background = s.background ?: background,
+        effects = s.effects ?: effects,
+        platformIcons = s.platformIcons ?: platformIcons,
+    )
+}
 
 @Serializable
 data class ThemeColors(

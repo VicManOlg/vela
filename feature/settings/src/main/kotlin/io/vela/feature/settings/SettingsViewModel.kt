@@ -218,6 +218,12 @@ class SettingsViewModel @Inject constructor(
     fun androidSettingsIntent(): Intent = homeRole.androidSettingsIntent()
 
     fun themeById(id: String): ThemeSpec = themes.byId(id)
+
+    /** The active theme wearing its chosen scheme: what every "Theme default" in Settings refers to. */
+    fun baseTheme(settings: AppSettings): ThemeSpec = themes.resolve(settings.themeId, settings.themeSchemeId)
+
+    /** Null picks the theme as shipped. The look's tweaks stay: a scheme is part of the theme, not a new one. */
+    fun selectScheme(id: String?) = update { it.copy(themeId = baseTheme(it).id, themeSchemeId = id) }
     fun reloadThemes() = themes.reload()
     fun importTheme(uri: Uri) = viewModelScope.launch {
         themes.import(uri)
@@ -226,7 +232,7 @@ class SettingsViewModel @Inject constructor(
     /** Changes the user's tweaks layered over the theme (Settings > Appearance). */
     fun updateAppearance(transform: (AppearanceOverrides) -> AppearanceOverrides) = update { it.copy(appearance = transform(it.appearance)) }
     /** A theme shows as designed: picking one drops the tweaks and layout picks made over the previous one. */
-    fun selectTheme(id: String) = update { it.asDesigned().copy(themeId = id) }
+    fun selectTheme(id: String) = update { it.asDesigned().copy(themeId = id, themeSchemeId = null) }
     fun resetAppearance() = update { it.asDesigned() }
     fun resetLayout() = update { it.withThemeLayout() }
 
