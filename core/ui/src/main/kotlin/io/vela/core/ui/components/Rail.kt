@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -50,10 +52,18 @@ fun Rail(
     val bleed = if (compact) 8.dp else focusBleed()
     val requester = focusRequester ?: remember { FocusRequester() }
     if (autoFocus) {
-        LaunchedEffect(Unit) {
+        // Wait for the items: at start-up the lists arrive a moment after the screen, and a focus
+        // request on an empty row fails silently, leaving the first D-pad press to seat the focus.
+        val hasItems by remember(state) { derivedStateOf { state.layoutInfo.totalItemsCount > 0 } }
+        LaunchedEffect(hasItems) {
+            if (!hasItems) return@LaunchedEffect
             withFrameNanos { }
             withFrameNanos { }
-            if (memory?.restore() != true) runCatching { requester.requestFocus() }
+            if (memory?.restore() != true) {
+                // The remembered item is gone or scrolled out of composition: start from the first one, in view.
+                state.scrollToItem(0)
+                runCatching { requester.requestFocus() }
+            }
         }
     }
     Column(modifier.fillMaxWidth()) {

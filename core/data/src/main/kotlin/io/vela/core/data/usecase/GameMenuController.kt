@@ -96,6 +96,12 @@ class GameMenuController @Inject constructor(
         scope.launch { actions.launchWith(game.id, option.playerId, option.coreId, remember) }
     }
 
+    override fun onResetLaunchWith() {
+        val game = currentGame() ?: return
+        dismiss()
+        scope.launch { actions.clearPlayerOverride(game.id) }
+    }
+
     override fun onSetCompletion(status: CompletionStatus) {
         val game = currentGame() ?: return
         dismiss()
@@ -169,6 +175,6 @@ class GameMenuController @Inject constructor(
                 }
             }
         }
-        _state.value = GameMenuState.LaunchWith(game, options)
+        _state.value = GameMenuState.LaunchWith(game, options, hasOverride = full.playerOverride != null)
     }
 }

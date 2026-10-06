@@ -102,6 +102,8 @@ fun VelaMenuDialog(
     onSelect: (MenuOption) -> Unit,
     onDismiss: () -> Unit,
     subtitle: String? = null,
+    /** Holding the confirm button on an option (pickers with a "remember this" meaning). */
+    onLongSelect: ((MenuOption) -> Unit)? = null,
 ) {
     val colors = VelaTheme.colors
     val sounds = LocalUiSounds.current
@@ -146,6 +148,7 @@ fun VelaMenuDialog(
                                 enabled = option.enabled,
                                 danger = option.danger,
                                 onClick = { onSelect(option) },
+                                onLongPress = onLongSelect?.let { long -> { long(option) } },
                                 modifier = if (index == options.indexOfFirst { it.selected }.coerceAtLeast(0)) Modifier.focusRequester(firstFocus) else Modifier,
                             )
                         }

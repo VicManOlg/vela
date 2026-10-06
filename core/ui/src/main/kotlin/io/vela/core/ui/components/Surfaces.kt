@@ -392,6 +392,8 @@ fun SettingRow(
     enabled: Boolean = true,
     danger: Boolean = false,
     onFocused: (() -> Unit)? = null,
+    /** Hold the confirm button: a second, "remember this" meaning of the row. */
+    onLongPress: (() -> Unit)? = null,
     /** Draw [value] in the muted colour: the row is at its default ("Theme"), not a choice worth highlighting. */
     subdued: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -404,7 +406,7 @@ fun SettingRow(
     Row(
         modifier
             .fillMaxWidth()
-            .velaFocusable(shape, interactionSource, onClick, onFocused = onFocused, scaleOverride = 1.01f, enabled = enabled)
+            .velaFocusable(shape, interactionSource, onClick, onLongPress = onLongPress, onFocused = onFocused, scaleOverride = 1.01f, enabled = enabled)
             .clip(shape)
             .background(if (focused) colors.surfaceElevated.copy(alpha = 0.9f) else Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 14.dp),

@@ -1,9 +1,12 @@
 package io.vela.core.data.di
 
+import android.content.Context
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.vela.core.data.system.UserPlayers
 import io.vela.core.catalog.CatalogPlayers
 import io.vela.core.catalog.EmulatorCatalog
 import io.vela.core.catalog.PlatformCatalog
@@ -29,8 +32,9 @@ object CoreModule {
     @Provides @Singleton
     fun providePlatformCatalog(): PlatformCatalog = PlatformCatalog()
 
+    /** Built-in recipes plus the user's players.json, when one was imported (Settings > Emulators). */
     @Provides @Singleton
-    fun providePlayerCatalog(): PlayerCatalog = PlayerCatalog()
+    fun providePlayerCatalog(@ApplicationContext context: Context): PlayerCatalog = PlayerCatalog(UserPlayers.read(context))
 
     /** Generated emulator catalogue (Daijishō + ES-DE, MIT); parsed lazily on first use. */
     @Provides @Singleton

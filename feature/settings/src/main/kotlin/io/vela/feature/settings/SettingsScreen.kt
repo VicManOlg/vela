@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -57,7 +58,6 @@ import io.vela.core.model.LibrarySource
 import io.vela.core.model.PlatformId
 import io.vela.core.model.PlatformKind
 import io.vela.core.model.ScanProgress
-import io.vela.core.model.StorageMode
 import io.vela.core.model.ScrapeProgress
 import io.vela.core.ui.components.ConfirmDialog
 import io.vela.core.ui.components.AppPickerDialog
@@ -354,7 +354,19 @@ private fun Scope.emulatorsSection(vm: SettingsViewModel) {
             SectionHeader("Supported, not installed")
             all.filter { it.installedPackage == null }.forEach { p -> SettingRow(p.definition.name, description = p.definition.packages.firstOrNull() ?: "No package listed", onClick = { showing = p }) }
             SectionHeader("Custom emulators")
-            SettingRow("Add your own", description = "Drop a players.json with the same schema as the built-in catalog into Android/data/io.vela.frontend/files/ and restart", onClick = {})
+            val custom by vm.customPlayers.collectAsStateWithLifecycle()
+            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let(vm::importPlayers) }
+            SettingRow(
+                "Import players.json",
+                description = "Same schema as the bundled catalog; adds or replaces emulators after a restart",
+                value = if (custom) "Installed" else null,
+                onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) },
+            )
+            if (custom) SettingRow("Remove custom emulators", description = "Back to the built-in catalog after a restart", danger = true, onClick = vm::removeCustomPlayers)
+            val imported by vm.playersImport.collectAsStateWithLifecycle()
+            imported?.let { message ->
+                ConfirmDialog(title = "Custom emulators", message = message, confirmLabel = "OK", onConfirm = vm::dismissPlayersImport, onDismiss = vm::dismissPlayersImport)
+            }
         }
         showing?.let { p ->
             VelaMenuDialog(
@@ -384,7 +396,6 @@ private fun Scope.scrapingSection(vm: SettingsViewModel, settings: AppSettings) 
     }
     item { SettingRow("Fetch artwork for new games", description = "Right after each scan", checked = settings.scraping.autoScrapeNewGames, onClick = { vm.update { it.copy(scraping = it.scraping.copy(autoScrapeNewGames = !it.scraping.autoScrapeNewGames)) } }) }
     item { SettingRow("Wi-Fi only", checked = settings.scraping.wifiOnly, onClick = { vm.update { it.copy(scraping = it.scraping.copy(wifiOnly = !it.scraping.wifiOnly)) } }) }
-    item { SettingRow("Download videos", description = "Preview clips where a provider offers them", checked = settings.scraping.downloadVideos, onClick = { vm.update { it.copy(scraping = it.scraping.copy(downloadVideos = !it.scraping.downloadVideos)) } }) }
     item { SettingRow("Wikipedia descriptions", description = "Use the article lead as the description (CC BY-SA)", checked = settings.scraping.wikipediaDescriptions, onClick = { vm.update { it.copy(scraping = it.scraping.copy(wikipediaDescriptions = !it.scraping.wikipediaDescriptions)) } }) }
     item { SectionHeader("Providers") }
     item {
@@ -501,7 +512,7 @@ private fun Scope.controllerSection(vm: SettingsViewModel, settings: AppSettings
         SettingRow(
             "Confirm button",
             description = "${layout.glyphOf(confirm)} (${layout.positionOf(confirm)}) confirms, ${layout.glyphOf(back)} (${layout.positionOf(back)}) goes back",
-            value = settings.confirmButton.name,
+            value = layout.glyphOf(confirm),
             onClick = { vm.update { it.copy(confirmButton = if (it.confirmButton == ConfirmButton.A) ConfirmButton.B else ConfirmButton.A) } },
         )
     }
@@ -516,12 +527,21 @@ private fun Scope.controllerSection(vm: SettingsViewModel, settings: AppSettings
         }
     }
     item { SectionHeader("Button map") }
-    item { SettingRow("A / B", description = "Confirm / back", onClick = {}) }
-    item { SettingRow("X", description = "Game menu (also hold confirm)", onClick = {}) }
-    item { SettingRow("Y", description = "Sort, filter or favourite depending on the screen", onClick = {}) }
-    item { SettingRow("L1 / R1", description = "Switch sections in the top bar", onClick = {}) }
-    item { SettingRow("L2 / R2", description = "Switch settings pages", onClick = {}) }
-    item { SettingRow("Start", description = "Sort picker in grids", onClick = {}) }
+    item { InfoRow("A / B", "Confirm / back") }
+    item { InfoRow("X", "Game menu (also hold confirm); add games on Android, new collection in Collections") }
+    item { InfoRow("Y", "Sort or filter in game lists, favourite in details, quick apps on Android") }
+    item { InfoRow("L1 / R1", "Switch sections in the top bar") }
+    item { InfoRow("L2 / R2", "Switch settings pages") }
+    item { InfoRow("Start", "Display menu in game lists: view and sort") }
+}
+
+/** Reference text in the settings style: it reads like a row but takes no focus and does nothing. */
+@Composable
+private fun InfoRow(title: String, description: String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text(title, style = VelaTheme.typography.body, color = VelaTheme.colors.onBackground)
+        Text(description, style = VelaTheme.typography.caption, color = VelaTheme.colors.muted)
+    }
 }
 
 // ---- Android apps -----------------------------------------------------------------------------
@@ -548,14 +568,6 @@ private fun Scope.storageSection(vm: SettingsViewModel, settings: AppSettings) {
         )
         LaunchedEffect(Unit) { granted = vm.hasAllFilesAccess() }
         @Suppress("UNUSED_VARIABLE") val unused = context
-    }
-    item {
-        SettingRow(
-            "Preferred access",
-            description = "How new folders are added by default",
-            value = if (settings.storageMode == StorageMode.ALL_FILES) "All files" else "Folder picker",
-            onClick = { vm.update { it.copy(storageMode = if (it.storageMode == StorageMode.ALL_FILES) StorageMode.SAF else StorageMode.ALL_FILES) } },
-        )
     }
     item { SectionHeader("Artwork cache") }
     item {
@@ -589,7 +601,9 @@ private fun Scope.advancedSection(vm: SettingsViewModel) {
             SettingRow("Choose default home app", description = "Opens the Android chooser, also to restore the original launcher", onClick = { context.startActivity(vm.homeSettingsIntent()) })
             SettingRow("Android settings", description = "System settings, Wi-Fi, Bluetooth, controllers", onClick = { context.startActivity(vm.androidSettingsIntent()) })
             SectionHeader("About")
-            SettingRow("Vela ${vm.appVersion}", description = "Open source console frontend for Android handhelds", onClick = {})
+            SettingRow("Vela ${vm.appVersion}", description = "Open source console frontend for Android handhelds. Opens the project page.", onClick = {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://github.com/VicManOlg/vela/releases")))
+            })
         }
     }
 }

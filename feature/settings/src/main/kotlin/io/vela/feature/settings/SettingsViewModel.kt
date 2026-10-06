@@ -12,6 +12,7 @@ import io.vela.core.data.repository.PlatformEntry
 import io.vela.core.data.repository.ScrapeRepository
 import io.vela.core.data.system.HomeAppRole
 import io.vela.core.data.system.StorageAccess
+import io.vela.core.data.system.UserPlayers
 import io.vela.core.data.usecase.PlayGame
 import io.vela.core.model.AppSettings
 import io.vela.core.model.AppearanceOverrides
@@ -59,6 +60,7 @@ class SettingsViewModel @Inject constructor(
     private val scrape: ScrapeRepository,
     private val play: PlayGame,
     private val apps: AppsRepository,
+    private val userPlayers: UserPlayers,
     val themes: ThemeRepository,
 ) : ViewModel() {
 
@@ -157,6 +159,23 @@ class SettingsViewModel @Inject constructor(
     fun refreshPlayers() = viewModelScope.launch {
         _players.value = play.allPlayers().map { PlayerStatus(it.definition, it.installedPackage) }
     }
+
+    /** A custom players.json is installed; it applies after the next start. */
+    val customPlayers: StateFlow<Boolean> = userPlayers.present
+
+    private val _playersImport = MutableStateFlow<String?>(null)
+    /** Result of the last players.json import, shown once; null when there is nothing to say. */
+    val playersImport: StateFlow<String?> = _playersImport.asStateFlow()
+
+    fun importPlayers(uri: Uri) = viewModelScope.launch {
+        _playersImport.value = userPlayers.import(uri).fold(
+            onSuccess = { n -> if (n == 1) "1 emulator added. Restart Vela to use it." else "$n emulators added. Restart Vela to use them." },
+            onFailure = { "That file is not a valid players.json: ${it.message}" },
+        )
+    }
+
+    fun dismissPlayersImport() { _playersImport.value = null }
+    fun removeCustomPlayers() = userPlayers.remove()
 
     // ---- Scraping -----------------------------------------------------------------------------
 

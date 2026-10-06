@@ -17,7 +17,8 @@ sealed interface GameMenuState {
 
     data class NewCollection(val game: GameSummary) : GameMenuState
 
-    data class LaunchWith(val game: GameSummary, val options: List<LaunchOption>) : GameMenuState
+    /** [hasOverride]: the game has its own emulator saved, so "Use the system's" is offered. */
+    data class LaunchWith(val game: GameSummary, val options: List<LaunchOption>, val hasOverride: Boolean = false) : GameMenuState
 
     data class Completion(val game: GameSummary, val current: CompletionStatus) : GameMenuState
 
@@ -41,7 +42,11 @@ interface GameMenuActions {
     fun onToggleCollection(id: CollectionId)
     fun onStartNewCollection()
     fun onCreateCollection(name: String)
+    /** [remember] saves the choice as this game's emulator (long press on the option). */
     fun onLaunchWith(option: LaunchOption, remember: Boolean)
+
+    /** Forgets the game's own emulator; it launches with the system's again. */
+    fun onResetLaunchWith()
     fun onSetCompletion(status: CompletionStatus)
     fun onConfirmHide()
 }

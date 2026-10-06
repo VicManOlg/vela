@@ -21,7 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,10 +116,13 @@ fun TilesHome(
                 }
                 item("apps:add") { RoundButton(if (state.quickApps.isEmpty()) "Add apps" else "Apps", appBlue, vector = Icons.Rounded.Add, onClick = viewModel::openAppPicker) }
             }
-            item("library") { RoundButton("Library", colors.accent, vector = Icons.Rounded.Apps, onClick = navigation.openLibrary) }
-            item("collections") { RoundButton("Collections", colors.accentSecondary, vector = Icons.Rounded.CollectionsBookmark, onClick = navigation.openCollections) }
-            item("search") { RoundButton("Search", colors.accent, vector = Icons.Rounded.Search, onClick = navigation.openSearch) }
-            item("settings") { RoundButton("Settings", colors.muted, vector = Icons.Rounded.Settings, onClick = navigation.openSettings) }
+            // Vela's own places. Each announces itself in the title tag, like a game or a system does.
+            fun spotlight(label: String, subtitle: String, accent: Color): () -> Unit = { viewModel.spotlightText(label, subtitle, accent.toArgb().toLong() and 0xFFFFFFFFL) }
+            item("library") { RoundButton("Library", colors.accent, vector = Icons.Rounded.Apps, onClick = navigation.openLibrary, onFocused = spotlight("Library", "All your systems", colors.accent)) }
+            item("collections") { RoundButton("Collections", colors.accentSecondary, vector = Icons.Rounded.CollectionsBookmark, onClick = navigation.openCollections, onFocused = spotlight("Collections", "Your own shelves", colors.accentSecondary)) }
+            item("search") { RoundButton("Search", colors.accent, vector = Icons.Rounded.Search, onClick = navigation.openSearch, onFocused = spotlight("Search", "Find a game by name", colors.accent)) }
+            // Sliders, not a gear: the Android Settings quick app already wears the gear.
+            item("settings") { RoundButton("Settings", colors.muted, vector = Icons.Rounded.Tune, onClick = navigation.openSettings, onFocused = spotlight("Settings", "Library, systems, appearance", colors.muted)) }
         }
     }
 }

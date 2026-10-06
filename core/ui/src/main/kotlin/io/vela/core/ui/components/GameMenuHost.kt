@@ -67,7 +67,7 @@ fun GameMenuHost(state: GameMenuState, actions: GameMenuActions) {
         )
         is GameMenuState.LaunchWith -> VelaMenuDialog(
             title = "Launch with",
-            subtitle = "Hold the confirm button to make it the default for this game",
+            subtitle = "Hold the confirm button to make it this game's emulator",
             options = state.options.map { o ->
                 MenuOption(
                     id = o.id,
@@ -76,8 +76,12 @@ fun GameMenuHost(state: GameMenuState, actions: GameMenuActions) {
                     selected = o.isCurrent,
                     enabled = o.installed,
                 )
+            } + if (state.hasOverride) listOf(MenuOption(RESET_LAUNCH_WITH, "Use the system's emulator", description = "Forget this game's own choice")) else emptyList(),
+            onSelect = { opt ->
+                if (opt.id == RESET_LAUNCH_WITH) actions.onResetLaunchWith()
+                else state.options.firstOrNull { it.id == opt.id }?.let { actions.onLaunchWith(it, false) }
             },
-            onSelect = { opt -> state.options.firstOrNull { it.id == opt.id }?.let { actions.onLaunchWith(it, false) } },
+            onLongSelect = { opt -> state.options.firstOrNull { it.id == opt.id }?.let { actions.onLaunchWith(it, true) } },
             onDismiss = actions::onDismiss,
         )
         is GameMenuState.Completion -> CompletionMenu(
@@ -100,3 +104,5 @@ fun GameMenuHost(state: GameMenuState, actions: GameMenuActions) {
         )
     }
 }
+
+private const val RESET_LAUNCH_WITH = "reset"
