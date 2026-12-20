@@ -62,6 +62,7 @@ import io.vela.core.model.PlatformId
 import io.vela.core.ui.components.ButtonHint
 import io.vela.core.ui.components.ButtonHints
 import io.vela.core.ui.components.DynamicBackground
+import io.vela.core.ui.components.quietBackdrop
 import io.vela.core.ui.components.TopBar
 import io.vela.core.ui.components.TopTab
 import io.vela.core.ui.input.GamepadButton
@@ -190,7 +191,10 @@ fun VelaApp(
                     }
                     composable<GameGridRoute> {
                         CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-                        Column(Modifier.fillMaxSize()) {
+                        Column(
+                            // A wall of covers is read, not looked at: the scene behind it stays as atmosphere.
+                            Modifier.fillMaxSize().quietBackdrop(),
+                        ) {
                             GameGridScreen(
                                 onOpenGame = whileResumed { id: GameId -> navController.navigate(GameDetailRoute(id.value)) },
                                 onBackgroundArtwork = viewModel::setBackdrop,
@@ -202,7 +206,7 @@ fun VelaApp(
                     }
                     composable<AndroidRoute> {
                         CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-                        Column(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize().quietBackdrop()) {
                             AndroidScreen(
                                 onOpenGame = whileResumed { id: GameId -> navController.navigate(GameDetailRoute(id.value)) },
                                 onBackgroundArtwork = viewModel::setBackdrop,
@@ -214,7 +218,7 @@ fun VelaApp(
                     }
                     composable<GameDetailRoute> {
                         CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-                        Column(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize().quietBackdrop(0.72f)) {
                             GameDetailScreen(
                                 onBack = whileResumed { navController.popBackStack() },
                                 onOpenGame = whileResumed { id: GameId -> navController.navigate(GameDetailRoute(id.value)) },
@@ -290,7 +294,8 @@ private fun Shell(navController: NavHostController, appViewModel: AppViewModel, 
     val openCollection = whileResumed { id: CollectionId -> navController.navigate(GameGridRoute(collectionId = id.value)) }
     val openAndroid = whileResumed { navController.navigate(AndroidRoute) }
 
-    Column(Modifier.fillMaxSize()) {
+    // Home is the stage; the other tabs put lists and text over the scene and dim it for them.
+    Column(Modifier.fillMaxSize().quietBackdrop(if (tab == ShellTab.HOME) 0f else 0.55f)) {
         val showTabs = when (tabBar) {
             TabBarMode.THEME -> VelaTheme.spec.layout.showTabs || tab != ShellTab.HOME
             TabBarMode.ALWAYS -> true

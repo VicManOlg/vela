@@ -5,6 +5,12 @@ import io.vela.core.ui.components.sharedCover
 import io.vela.core.model.GameMenuEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyListScope
+import io.vela.core.ui.components.focusBleed
+import io.vela.core.ui.components.FocusScrollMargin
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -123,16 +129,26 @@ fun GameDetailScreen(
         if (motion.reduceMotion) entrance.snapTo(1f) else { entrance.snapTo(0f); entrance.animateTo(1f, tween(motion.transitionDurationMs + 160, easing = FastOutSlowInEasing)) }
     }
 
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    // The cover keeps the shape of its system's boxes (wide SNES, square PlayStation), as in the
+    // system's grid it flew in from, so it is neither cropped nor padded with blurred bands. Wide
+    // boxes give up height before they take the text's room.
+    val coverAspect = if (isApp && game.artwork[ArtworkType.BOX_FRONT] == null) 1f else platform?.boxArtAspect ?: VelaTheme.dimens.boxArtAspect
+    val coverHeight = minOf((maxHeight - 36.dp) * 0.78f, maxWidth * 0.26f / coverAspect)
+    // "Launch with" is also in the menu (More, or X): it joins the row only where all five fit on one line.
+    val wideActions = maxWidth - padding * 2 - coverHeight * coverAspect - 36.dp >= 640.dp
+    // Scrolling to a focused button or cover keeps its ring and glow inside the view.
+    FocusScrollMargin(16.dp) {
     Row(
-        modifier
+        Modifier
             .fillMaxSize()
             .padding(start = padding, end = padding, top = 28.dp, bottom = 8.dp),
     ) {
         // Left: box art or app icon.
         Box(
             Modifier
-                .fillMaxHeight(0.78f)
-                .aspectRatio(if (isApp && game.artwork[ArtworkType.BOX_FRONT] == null) 1f else VelaTheme.dimens.boxArtAspect)
+                .height(coverHeight)
+                .aspectRatio(coverAspect)
                 .sharedCover(game.id.value, VelaTheme.shapes.tile)
                 .graphicsLayer {
                     if (coverFlies) return@graphicsLayer
@@ -212,7 +228,7 @@ fun GameDetailScreen(
                     icon = if (game.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 )
                 VelaButton("Collections", viewModel::openCollections)
-                if (!isApp) VelaButton("Launch with", viewModel::openLaunchWith)
+                if (!isApp && wideActions) VelaButton("Launch with", viewModel::openLaunchWith)
                 VelaButton("More", viewModel::openMenu, icon = Icons.Rounded.MoreHoriz)
             }
             Spacer(Modifier.height(12.dp))
@@ -287,8 +303,7 @@ fun GameDetailScreen(
             if (state.otherVersions.isNotEmpty()) {
                 Spacer(Modifier.height(22.dp))
                 Text("Other versions", style = VelaTheme.typography.headline, color = colors.onBackground)
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(VelaTheme.dimens.railSpacing)) {
+                RelatedRow {
                     items(state.otherVersions, key = { it.id.value }) { other ->
                         GameCard(game = other, accent = accent, width = VelaTheme.dimens.cardWidth * 0.75f, onClick = { onOpenGame(other.id) })
                     }
@@ -297,14 +312,16 @@ fun GameDetailScreen(
             if (state.franchise.isNotEmpty()) {
                 Spacer(Modifier.height(22.dp))
                 Text("More from ${meta?.franchise}", style = VelaTheme.typography.headline, color = colors.onBackground)
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(VelaTheme.dimens.railSpacing)) {
+                RelatedRow {
                     items(state.franchise, key = { it.id.value }) { other ->
                         GameCard(game = other, accent = accent, width = VelaTheme.dimens.cardWidth * 0.75f, onClick = { onOpenGame(other.id) })
                     }
                 }
             }
         }
+    }
+
+    }
     }
 
     GameMenuEvents(viewModel.menuEvents) { event ->
@@ -315,6 +332,24 @@ fun GameDetailScreen(
     }
     GameMenuHost(state = menuState, actions = viewModel.menu)
 }
+
+/**
+ * A row of related games under the details. The focused cover grows, lifts and glows: the row
+ * keeps that room above and below, and starts a little outside the text column (which does not
+ * clip sideways) so the first cover is not cut on its left edge.
+ */
+@Composable
+private fun RelatedRow(content: LazyListScope.() -> Unit) {
+    val bleed = focusBleed()
+    LazyRow(
+        modifier = Modifier.offset(x = -RelatedInset),
+        contentPadding = PaddingValues(start = RelatedInset, end = RelatedInset, top = bleed, bottom = bleed),
+        horizontalArrangement = Arrangement.spacedBy(VelaTheme.dimens.railSpacing),
+        content = content,
+    )
+}
+
+private val RelatedInset = 20.dp
 
 private val monthNames = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 

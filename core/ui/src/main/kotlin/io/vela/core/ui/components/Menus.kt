@@ -132,7 +132,7 @@ fun VelaMenuDialog(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             ) {
                 Column {
-                    Text(title, style = VelaTheme.typography.title, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = VelaTheme.typography.title, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (subtitle != null) Text(subtitle, style = VelaTheme.typography.caption, color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(12.dp))
                     // Start scrolled to the selected option so it is composed and can take focus.

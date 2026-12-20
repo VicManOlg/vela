@@ -80,6 +80,14 @@ first, touch supported everywhere. Public repo: https://github.com/VicManOlg/vel
   list. Every Home layout shows them through `quickAppItems` (chips, round buttons, ghost tiles)
   and keeps them out of its game lists; adding, removing and the icons go through the shared
   `AppPickerDialog`, used by Home, the Android screen and Settings alike.
+- The focused artwork is a lit lantern: `velaFocusable` draws the ring plus an outer halo
+  (`focusGlow`), and `focusBleed()` is the room it needs. A scrolling list of focusable art goes
+  inside `FocusScrollMargin { }` so the focused item never sits against the viewport edge.
+- Reading screens quieten the backdrop with `Modifier.quietBackdrop()`, applied on the route's
+  root Column in `VelaApp` (hint bar included), never inside a screen: that leaves a seam.
+- In the cover views (Grid, Compact, Wall) the focused game owns `GridHeader` (system as overline,
+  game title in display, `gameFacts` below); views that already name the game keep the list title.
+  The details cover takes the system's `boxArtAspect`.
 - Touch-only targets (hints, dialog scrims, tappable labels) get `focusProperties { canFocus = false }`:
   outside touch mode a plain `clickable` becomes focusable and focus disappears into it.
 - Keyboard letter shortcuts (X/Y/Q/E) exist only in debuggable builds.

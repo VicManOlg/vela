@@ -56,6 +56,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlin.math.max
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
 
 /** Settings > Controller > Vibration: a short tick on confirm. */
 val LocalHapticsEnabled = staticCompositionLocalOf { false }
@@ -113,6 +116,7 @@ fun Modifier.velaFocusable(
     val edgeWidthPx = with(density) { 1.dp.toPx() }
     val shadowPx = with(density) { 18.dp.toPx() }
     val igniteOutsetPx = with(density) { 4.dp.toPx() }
+    val haloStepPx = with(density) { HALO.toPx() } / HALO_STEPS
     val edgeColor = colors.onBackground
     val ringColor = colors.focusRing
     val latestFocused = rememberUpdatedState(onFocused)
@@ -178,7 +182,17 @@ fun Modifier.velaFocusable(
         .drawWithContent {
             val r = ring.value
             val outline = if (r > 0f || edge) shape.createOutline(size, layoutDirection, this) else null
-            if (outline != null && r > 0f && effects.focusGlow) {
+            if (outline != null && r > 0f && effects.focusGlow && edge) {
+                // The lantern: light spilling out from behind the focused art, in the game's own
+                // colour when the theme tints. Rings of falling alpha, so no blur pass and nothing
+                // to allocate; an opaque cover would hide any glow drawn inside its outline.
+                val glow = tint?.value ?: themeGlow
+                val start = if (ringGapPx > 0f) ringGapPx + ringWidthPx else 0f
+                for (i in 1..HALO_STEPS) {
+                    val f = 1f - (i - 1f) / HALO_STEPS
+                    drawBorder(outline, glow.copy(alpha = 0.34f * f * f * r), haloStepPx + 1f, outset = start + i * haloStepPx)
+                }
+            } else if (outline != null && r > 0f && effects.focusGlow) {
                 val glow = tint?.value ?: themeGlow
                 drawOutline(
                     outline,
@@ -260,6 +274,10 @@ private fun DrawScope.drawBorder(outline: Outline, color: Color, width: Float, o
 
 private const val LONG_PRESS_MS = 450L
 private const val SWEEP_MS = 560
+private const val HALO_STEPS = 9
+
+/** How far the focus glow reaches past the ring. */
+private val HALO = 16.dp
 
 @Composable
 fun rememberFocusState(interactionSource: MutableInteractionSource): State<Boolean> = interactionSource.collectIsFocusedAsState()
@@ -278,9 +296,42 @@ fun focusBleed(): Dp {
     // extra height (see velaFocusable).
     val grow = VelaTheme.dimens.cardWidth.value * (VelaTheme.motion.focusScale - 1f)
     val lift = grow * 0.32f / VelaTheme.dimens.boxArtAspect.coerceAtLeast(0.3f)
-    return (grow / 2f + lift + 6f + ring).dp
+    // A few dp of the glow's inner, brightest part stay inside the rail; its faint tail may clip.
+    val halo = if (VelaTheme.effects.focusGlow) 4f else 0f
+    return (grow / 2f + lift + 6f + ring + halo).dp
 }
 
+
+/**
+ * A list scrolls just far enough to show the focused item's own bounds, but a focused card is
+ * larger than that: it grows, lifts, and wears a ring and a glow. Lists inside [content] keep
+ * [margin] clear around the focused item, so none of it is cut by the edge of the list.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun FocusScrollMargin(margin: Dp = focusBleed(), content: @Composable () -> Unit) {
+    val marginPx = with(LocalDensity.current) { margin.toPx() }
+    val spec = remember(marginPx) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val leading = offset - marginPx
+                val trailing = offset + size + marginPx
+                return when {
+                    // Taller than the list with its margins: show the item itself, as the default does.
+                    trailing - leading > containerSize -> when {
+                        offset < 0f -> offset
+                        offset + size > containerSize -> offset + size - containerSize
+                        else -> 0f
+                    }
+                    leading < 0f -> leading
+                    trailing > containerSize -> trailing - containerSize
+                    else -> 0f
+                }
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
 
 /**
  * Focus requester that fires once the composable is on screen. Attach it to a focus group (grid,

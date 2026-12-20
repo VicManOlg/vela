@@ -61,6 +61,9 @@ import io.vela.core.ui.theme.VelaTheme
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.composed
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 
 /** The Vela sail: a tall right triangle with a soft foot. */
 object SailShape : Shape {
@@ -201,7 +204,31 @@ fun DynamicBackground(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.9f)), startY = 900f)),
         )
+        if (style.mode != "static") {
+            // The tabs, the clock and the battery sit on the top edge of every screen: a band of the
+            // background colour keeps them readable over any scene.
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    drawRect(Brush.verticalGradient(listOf(colors.background.copy(alpha = 0.72f), Color.Transparent), endY = 96.dp.toPx()))
+                },
+            )
+        }
     }
+}
+
+/**
+ * Quietens the backdrop under a screen that is read rather than looked at (a wall of covers, a
+ * game's details): the scene stays as atmosphere, dimmed until the theme's own dim and this add up
+ * to [target]. Themes that already dim that much, and static backgrounds, are left alone.
+ */
+fun Modifier.quietBackdrop(target: Float = 0.62f): Modifier = composed {
+    val style = VelaTheme.background
+    val background = VelaTheme.colors.background
+    val extra = if (style.mode == "static" || style.dim >= target) 0f else 1f - (1f - target) / (1f - style.dim)
+    // Eased, and read while drawing only: a tab that asks for more or less dim than the last one
+    // does not snap, and does not recompose what it wraps.
+    val eased = animateFloatAsState(extra, if (VelaTheme.motion.reduceMotion) snap() else tween(280), label = "quietBackdrop")
+    drawBehind { if (eased.value > 0f) drawRect(background.copy(alpha = eased.value)) }
 }
 
 /**

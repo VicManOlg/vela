@@ -1,6 +1,16 @@
 package io.vela.feature.library
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.width
+import io.vela.core.ui.components.VelaSprings
+import io.vela.core.ui.components.FocusScrollMargin
 import io.vela.core.ui.theme.LocalVelaTheme
 import io.vela.core.ui.components.rememberBackdropPrefetch
 import androidx.compose.ui.focus.focusProperties
@@ -117,10 +127,12 @@ fun GameGridScreen(
     Column(modifier.fillMaxSize()) {
         // Placeholders are enabled, so itemCount is the full result size once the first page is in.
         val shownCount = maxOf(items.itemCount, header.count)
+        // List names the focused game in its preview panel, Showcase under the wheel, Hero on the scene, Details in its rows.
+        val namesGame = view == LibraryView.LIST || view == LibraryView.SHOWCASE || view == LibraryView.HERO || view == LibraryView.DETAILS || view == LibraryView.BOOK
         GridHeader(
             header = header.copy(subtitle = listOfNotNull(header.subtitle.takeIf { it.isNotBlank() }, if (shownCount == 1) "1 game" else "$shownCount games").joinToString("   ")),
-            // List names the focused game in its preview panel, Showcase under the wheel, Hero on the scene, Details in its rows.
-            focusedTitle = if (view == LibraryView.LIST || view == LibraryView.SHOWCASE || view == LibraryView.HERO || view == LibraryView.DETAILS || view == LibraryView.BOOK) null else focused?.title,
+            focused = if (namesGame) null else focused,
+            focusedFacts = { game -> gameFacts(game, if (viewModel.showsSeveralPlatforms) viewModel.platformLabel(game) else null) },
             view = view,
             onOpenDisplay = { displayMenu = true },
         )
@@ -204,6 +216,8 @@ private fun GridContent(items: LazyPagingItems<GameSummary>, accent: Color, call
     val memory = rememberFocusMemory()
     val autoFocus = rememberAutoFocus(keys = arrayOf(items.itemCount > 0), memory = memory)
     val prefetch = rememberBackdropPrefetch()
+    // The focused cover's ring and glow stay clear of the header above and the hints below.
+    FocusScrollMargin {
     LazyVerticalGrid(
         state = gridState,
         columns = when {
@@ -238,6 +252,7 @@ private fun GridContent(items: LazyPagingItems<GameSummary>, accent: Color, call
                 modifier = Modifier.fillMaxWidth().staggeredEntrance(index, clock),
             )
         }
+    }
     }
 }
 
@@ -389,32 +404,70 @@ private fun ShowcaseContent(
     }
 }
 
+/**
+ * In the cover views the focused game owns the header, as it owns Home: its title large, what is
+ * known about it underneath, and the list it belongs to as a quiet line above. The views that
+ * name the game themselves keep the list's own title.
+ */
 @Composable
-private fun GridHeader(header: GameGridHeader, focusedTitle: String?, view: LibraryView, onOpenDisplay: () -> Unit) {
+private fun GridHeader(header: GameGridHeader, focused: GameSummary?, focusedFacts: (GameSummary) -> String, view: LibraryView, onOpenDisplay: () -> Unit) {
     val colors = VelaTheme.colors
-    Row(
+    val reduce = VelaTheme.motion.reduceMotion
+    Column(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = VelaTheme.dimens.screenPadding)
-            .height(96.dp),
-        verticalAlignment = Alignment.Bottom,
+            .height(if (focused != null) 112.dp else 96.dp),
+        verticalArrangement = Arrangement.Bottom,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(header.title, style = VelaTheme.typography.display, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                focusedTitle ?: metaLine(header.subtitle),
-                style = if (focusedTitle != null) VelaTheme.typography.body else VelaTheme.typography.overline,
-                color = if (focusedTitle != null) colors.onBackground else colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Row(verticalAlignment = Alignment.Bottom) {
+            if (focused != null) {
+                Text(
+                    metaLine("${header.title}   ${header.subtitle}"),
+                    style = VelaTheme.typography.overline,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Text(header.title, style = VelaTheme.typography.display, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.width(24.dp))
+            // Touch shortcut to the Display menu (START does it on a pad); not a focus stop.
+            val sounds = LocalUiSounds.current
+            Box(Modifier.padding(bottom = if (focused != null) 0.dp else 10.dp).focusProperties { canFocus = false }.clickable { sounds?.play(UiSound.CONFIRM); onOpenDisplay() }) {
+                Text(metaLine("${view.label}   Sorted by ${header.sort.label().lowercase()}"), style = VelaTheme.typography.overline, color = colors.muted)
+            }
         }
-        // Touch users tap this; controller users press Start.
-        val sounds = LocalUiSounds.current
-        // Touch shortcut to the Display menu (START does it on a pad); not a focus stop.
-        Box(Modifier.padding(bottom = 6.dp).focusProperties { canFocus = false }.clickable { sounds?.play(UiSound.CONFIRM); onOpenDisplay() }) {
-            Text("${view.label}   Sorted by ${header.sort.label().lowercase()}", style = VelaTheme.typography.caption, color = colors.muted)
+        Spacer(Modifier.height(if (focused != null) 2.dp else 8.dp))
+        if (focused != null) {
+            AnimatedContent(
+                targetState = focused,
+                contentKey = { it.id },
+                transitionSpec = {
+                    if (reduce) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        // Same move as Home's hero: the new title rises while the old one is already gone.
+                        (fadeIn(VelaSprings.effects()) + slideInVertically(VelaSprings.spatial()) { it / 6 }) togetherWith fadeOut(VelaSprings.effectsFast())
+                    }
+                },
+                label = "gridFocused",
+            ) { game ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text(game.title, style = VelaTheme.typography.display, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        metaLine(focusedFacts(game).ifBlank { "Not played yet" }),
+                        style = VelaTheme.typography.body,
+                        color = colors.onBackground.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            Text(metaLine(header.subtitle), style = VelaTheme.typography.overline, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     Spacer(Modifier.height(8.dp))

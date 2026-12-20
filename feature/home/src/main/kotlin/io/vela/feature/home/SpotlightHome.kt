@@ -81,10 +81,10 @@ fun SpotlightHome(
                 .padding(horizontal = VelaTheme.dimens.screenPadding),
         ) {
             val roomy = maxHeight >= 150.dp
-            // Below this only the title fits; the facts line would push it under the tabs.
-            val short = maxHeight < 84.dp
-            // Room left for the 8 dp gap, the facts line and the 10 dp bottom padding.
-            val logoHeight = (maxHeight - 48.dp).coerceIn(40.dp, 120.dp)
+            // Below this the display title and the facts do not both fit: the title steps down a
+            // size, so the focused game never loses what is known about it.
+            val short = maxHeight < 92.dp
+            val logoHeight = (maxHeight - (if (short) 30.dp else 48.dp)).coerceIn(32.dp, 120.dp)
             AnimatedContent(
                 targetState = spotlight,
                 transitionSpec = {
@@ -94,7 +94,7 @@ fun SpotlightHome(
                         (fadeOut(VelaSprings.effectsFast()) + slideOutVertically(VelaSprings.spatial()) { -it / 10 })
                 },
                 label = "spotlightHero",
-                modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 10.dp),
+                modifier = Modifier.align(Alignment.BottomStart).padding(bottom = if (roomy) 10.dp else 4.dp),
             ) { s ->
                 Column(Modifier.fillMaxWidth(0.66f)) {
                     val logo = focusedGame?.logo?.takeIf { s?.gameId == focusedGame.id.value }
@@ -112,24 +112,22 @@ fun SpotlightHome(
                         Text(
                             s?.title ?: "Welcome back",
                             // Over a sharp scene the title carries its own soft shadow.
-                            style = VelaTheme.typography.display.copy(shadow = TitleShadow),
+                            style = (if (short) VelaTheme.typography.title else VelaTheme.typography.display).copy(shadow = TitleShadow),
                             color = colors.onBackground,
                             maxLines = if (roomy) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (!short) {
-                        Spacer(Modifier.height(8.dp))
-                        // Plain facts under the title, read over the artwork: the hint bar already says
-                        // what A and X do, so the hero carries only the game.
-                        Text(
-                            metaLine(s?.subtitle ?: "Pick up where you left off"),
-                            style = VelaTheme.typography.body.copy(shadow = TitleShadow),
-                            color = colors.onBackground.copy(alpha = 0.9f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Spacer(Modifier.height(if (roomy) 8.dp else 2.dp))
+                    // Plain facts under the title, read over the artwork: the hint bar already says
+                    // what A and X do, so the hero carries only the game.
+                    Text(
+                        metaLine(s?.subtitle?.takeIf { it.isNotBlank() } ?: if (s == null) "Pick up where you left off" else "Not played yet"),
+                        style = VelaTheme.typography.body.copy(shadow = TitleShadow),
+                        color = colors.onBackground.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -179,8 +177,11 @@ fun SpotlightHome(
     }
 }
 
-/** One display line plus its bottom padding: the least the hero can live with. */
-private val HeroMinHeight = 60.dp
+/**
+ * The title and the line of facts under it: the least the hero can live with. The covers give up
+ * a little height before the focused game loses what is known about it.
+ */
+private val HeroMinHeight = 72.dp
 
 private val TitleShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), blurRadius = 14f)
 
