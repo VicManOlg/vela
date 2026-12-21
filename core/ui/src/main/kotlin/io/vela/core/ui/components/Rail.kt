@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.vela.core.ui.theme.VelaTheme
 
@@ -46,6 +47,8 @@ fun Rail(
     trailing: (@Composable () -> Unit)? = null,
     /** Chips, not cards: they barely grow on focus, so the row keeps only a sliver of vertical room. */
     compact: Boolean = false,
+    /** Gap between items; rows of large tiles ask for more so the focused one does not lie over its neighbours. */
+    spacing: Dp? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val dimens = VelaTheme.dimens
@@ -90,7 +93,7 @@ fun Rail(
                 .focusRestorer()
                 .focusGroup(),
             contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = bleed),
-            horizontalArrangement = Arrangement.spacedBy(dimens.railSpacing),
+            horizontalArrangement = Arrangement.spacedBy(spacing ?: dimens.railSpacing),
             content = content,
         )
     }

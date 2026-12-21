@@ -6,6 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import io.vela.core.ui.components.focusBleed
+import io.vela.core.ui.theme.metaLine
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,64 +72,70 @@ fun TilesHome(
     // The first tile is focused before any focus callback fires; announce it right away.
     LaunchedEffect(games.firstOrNull()?.id) { if (spotlight == null) games.firstOrNull()?.let(viewModel::spotlightGame) }
 
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        // Title tag above the row, like a label on the shelf.
-        Box(Modifier.fillMaxWidth().padding(horizontal = VelaTheme.dimens.screenPadding).height(40.dp), contentAlignment = Alignment.BottomStart) {
-            val title = spotlight?.title
-            if (title != null) {
-                Box(
-                    Modifier
-                        .clip(VelaTheme.shapes.chip)
-                        .background(colors.surface)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                ) {
-                    Text(title, style = VelaTheme.typography.bodyStrong, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val bleed = focusBleed()
+    // Everything under the tiles has a fixed height; the tiles take what is left, so the round
+    // buttons never fall off a short screen.
+    // On a short screen the facts line and the button captions go first; the tiles keep their size.
+    val short = maxHeight < 400.dp
+    val titleBlock = if (short) 40.dp else 64.dp
+    val buttonsBlock = if (short) 76.dp else 100.dp
+    val tileHeight = (maxHeight - HintBarRoom - titleBlock - buttonsBlock - bleed * 2 - 8.dp).coerceAtLeast(72.dp)
+    val tileWidth = minOf(VelaTheme.dimens.cardWidth * 1.2f, tileHeight * VelaTheme.dimens.boxArtAspect)
+    Column(Modifier.fillMaxSize().padding(bottom = HintBarRoom), verticalArrangement = Arrangement.Center) {
+        // What the focus is on, said out loud: the tiles carry no names of their own.
+        Column(Modifier.fillMaxWidth().padding(horizontal = VelaTheme.dimens.screenPadding).height(titleBlock), verticalArrangement = Arrangement.Bottom) {
+            Text(spotlight?.title ?: "", style = VelaTheme.typography.title, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val facts = spotlight?.subtitle?.takeIf { it.isNotBlank() }
+            if (!short) Text(metaLine(facts ?: if (spotlight?.gameId != null) "Not played yet" else ""), style = VelaTheme.typography.overline, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(8.dp))
-        Rail("", autoFocus = true, memory = memory) {
+        Rail("", autoFocus = true, memory = memory, spacing = maxOf(VelaTheme.dimens.railSpacing, bleed)) {
             rememberedItems(memory, games, key = { it.id.value }) { game ->
                 val accent = state.platformOf(game)?.platform?.color() ?: colors.accent
                 GameCard(
                     game = game,
                     accent = accent,
-                    width = VelaTheme.dimens.cardWidth * 1.2f,
+                    width = tileWidth,
                     onClick = { viewModel.launch(game) },
                     onLongPress = { viewModel.openMenu(game) },
                     onFocused = { viewModel.spotlightGame(game) },
                 )
             }
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(4.dp))
         // Round buttons: systems first, then the rest of the app.
         LazyRow(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().height(buttonsBlock),
+            contentPadding = PaddingValues(horizontal = VelaTheme.dimens.screenPadding),
             horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (state.showsPlatforms) {
                 rememberedItems(memory, state.platforms, key = { it.id.value }) { entry ->
-                    RoundButton(label = entry.platform.shortName, accent = entry.platform.color(), icon = entry.iconPath, onClick = { navigation.openPlatform(entry.id) }, onFocused = { viewModel.spotlightPlatform(entry) })
+                    RoundButton(captions = !short, label = entry.platform.shortName, accent = entry.platform.color(), icon = entry.iconPath, onClick = { navigation.openPlatform(entry.id) }, onFocused = { viewModel.spotlightPlatform(entry) })
                 }
             }
             if (state.showsQuickApps) {
                 val appBlue = Color(QuickAppsAccent)
                 rememberedItems(memory, state.quickApps, key = { "app:${it.id.value}" }) { app ->
-                    RoundButton(label = app.title, accent = appBlue, icon = app.packageName?.let(::appIconModel), onClick = { viewModel.launch(app) }, onFocused = { viewModel.spotlightGame(app) })
+                    RoundButton(captions = !short, label = app.title, accent = appBlue, icon = app.packageName?.let(::appIconModel), onClick = { viewModel.launch(app) }, onFocused = { viewModel.spotlightGame(app) })
                 }
-                item("apps:add") { RoundButton(if (state.quickApps.isEmpty()) "Add apps" else "Apps", appBlue, vector = Icons.Rounded.Add, onClick = viewModel::openAppPicker) }
+                item("apps:add") { RoundButton(if (state.quickApps.isEmpty()) "Add apps" else "Apps", appBlue, captions = !short, vector = Icons.Rounded.Add, onClick = viewModel::openAppPicker) }
             }
             // Vela's own places. Each announces itself in the title tag, like a game or a system does.
             fun spotlight(label: String, subtitle: String, accent: Color): () -> Unit = { viewModel.spotlightText(label, subtitle, accent.toArgb().toLong() and 0xFFFFFFFFL) }
-            item("library") { RoundButton("Library", colors.accent, vector = Icons.Rounded.Apps, onClick = navigation.openLibrary, onFocused = spotlight("Library", "All your systems", colors.accent)) }
-            item("collections") { RoundButton("Collections", colors.accentSecondary, vector = Icons.Rounded.CollectionsBookmark, onClick = navigation.openCollections, onFocused = spotlight("Collections", "Your own shelves", colors.accentSecondary)) }
-            item("search") { RoundButton("Search", colors.accent, vector = Icons.Rounded.Search, onClick = navigation.openSearch, onFocused = spotlight("Search", "Find a game by name", colors.accent)) }
+            item("library") { RoundButton("Library", colors.accent, captions = !short, vector = Icons.Rounded.Apps, onClick = navigation.openLibrary, onFocused = spotlight("Library", "All your systems", colors.accent)) }
+            item("collections") { RoundButton("Collections", colors.accentSecondary, captions = !short, vector = Icons.Rounded.CollectionsBookmark, onClick = navigation.openCollections, onFocused = spotlight("Collections", "Your own shelves", colors.accentSecondary)) }
+            item("search") { RoundButton("Search", colors.accent, captions = !short, vector = Icons.Rounded.Search, onClick = navigation.openSearch, onFocused = spotlight("Search", "Find a game by name", colors.accent)) }
             // Sliders, not a gear: the Android Settings quick app already wears the gear.
-            item("settings") { RoundButton("Settings", colors.muted, vector = Icons.Rounded.Tune, onClick = navigation.openSettings, onFocused = spotlight("Settings", "Library, systems, appearance", colors.muted)) }
+            item("settings") { RoundButton("Settings", colors.muted, captions = !short, vector = Icons.Rounded.Tune, onClick = navigation.openSettings, onFocused = spotlight("Settings", "Library, systems, appearance", colors.muted)) }
         }
     }
+    }
 }
+
+/** The hint bar is drawn over the bottom of every Home layout. */
+private val HintBarRoom = 60.dp
 
 @Composable
 private fun RoundButton(
@@ -135,6 +145,8 @@ private fun RoundButton(
     icon: String? = null,
     vector: ImageVector? = null,
     onFocused: (() -> Unit)? = null,
+    /** Off on short screens, where the title above already names the focused button. */
+    captions: Boolean = true,
 ) {
     val colors = VelaTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -161,7 +173,9 @@ private fun RoundButton(
                 Icon(vector, contentDescription = label, tint = if (focused) colors.onBackground else colors.muted, modifier = Modifier.size(28.dp))
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = VelaTheme.typography.caption, color = if (focused) colors.onBackground else colors.muted, maxLines = 1)
+        if (captions) {
+            Spacer(Modifier.height(6.dp))
+            Text(label, style = VelaTheme.typography.caption, color = if (focused) colors.onBackground else colors.muted, maxLines = 1)
+        }
     }
 }

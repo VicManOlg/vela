@@ -44,6 +44,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.interaction.DragInteraction
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -113,6 +117,23 @@ internal fun BookSystems(entries: List<StageEntry>, initialIndex: Int, clock: Lo
 
     LaunchedEffect(current?.key) { current?.let { onSpot(Spot(it.title, it.subtitle, it.background, it.accent)) } }
     LaunchedEffect(selected) { rowState.animateScrollToItem(selected) }
+
+    // A finger moves the row without moving the focus: the card that comes to rest in the centre
+    // becomes the selection (and takes the focus), or the title above would keep naming the old one.
+    LaunchedEffect(rowState) {
+        var dragged = false
+        launch { rowState.interactionSource.interactions.collect { if (it is DragInteraction.Start) dragged = true } }
+        snapshotFlow { rowState.isScrollInProgress }.collect { moving ->
+            if (moving || !dragged) return@collect
+            dragged = false
+            val info = rowState.layoutInfo
+            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            val centred = info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - center) }?.index ?: return@collect
+            if (centred != selected) selected = centred else rowState.animateScrollToItem(selected)
+            withFrameNanos { }
+            runCatching { autoFocus.requestFocus() }
+        }
+    }
 
     Column(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = VelaTheme.dimens.screenPadding).height(96.dp), verticalArrangement = Arrangement.Bottom) {
@@ -199,12 +220,13 @@ private fun BookSystemCard(entry: StageEntry, width: androidx.compose.ui.unit.Dp
         }
         Box(
             Modifier.fillMaxSize().drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.35f), colors.background.copy(alpha = 0.92f)), startY = size.height * 0.3f))
+                // The name sits on the lower third: that part goes almost solid so any scene stays readable under it.
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Transparent, 0.62f to colors.background.copy(alpha = 0.72f), 1f to colors.background.copy(alpha = 0.96f)))
                 drawRect(Brush.horizontalGradient(listOf(accent.copy(alpha = if (focused) 0.35f else 0.2f), Color.Transparent), endX = size.width * 0.6f))
             },
         )
-        Row(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalAlignment = Alignment.Bottom) {
-            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 when {
                     entry.icon != null -> VelaImage(
                         model = artworkModel(entry.icon), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
@@ -215,7 +237,7 @@ private fun BookSystemCard(entry: StageEntry, width: androidx.compose.ui.unit.Dp
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(entry.title, style = VelaTheme.typography.title, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(entry.title, style = VelaTheme.typography.headline, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(countLine(entry.subtitle), style = VelaTheme.typography.caption, color = colors.muted, maxLines = 1)
             }
         }

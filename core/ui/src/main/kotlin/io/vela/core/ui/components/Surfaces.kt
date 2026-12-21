@@ -313,10 +313,19 @@ fun rememberBackdropPrefetch(): (String?) -> Unit {
 }
 
 /** Translucent panel used for detail blocks and dialogs. */
+/** Opacity floor for panels that open over another screen (menus, confirmations, text input). */
+const val DialogPanelAlpha = 0.95f
+
+@Composable
+fun DialogPanel(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) =
+    GlassPanel(modifier, minAlpha = DialogPanelAlpha, content = content)
+
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(20.dp),
+    /** Dialogs lie over a whole screen of text: they stay nearly solid however glassy the theme is. */
+    minAlpha: Float = 0f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = VelaTheme.colors
@@ -325,7 +334,7 @@ fun GlassPanel(
     Box(
         modifier
             .clip(shape)
-            .background(colors.surface.copy(alpha = if (effects.glassPanels) effects.panelAlpha else 1f))
+            .background(colors.surface.copy(alpha = if (effects.glassPanels) effects.panelAlpha.coerceAtLeast(minAlpha) else 1f))
             .padding(padding),
         content = content,
     )

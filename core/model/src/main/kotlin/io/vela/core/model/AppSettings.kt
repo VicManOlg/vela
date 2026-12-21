@@ -174,6 +174,8 @@ data class AppSettings(
     val libraryView: LibraryView = LibraryView.GRID,
     /** Game list view; THEME follows `layout.libraryView` of the active theme. */
     val gameListView: LibraryView = LibraryView.THEME,
+    /** The order every game list opens in: the one the user last picked. */
+    val gameSort: GameSort = GameSort.TITLE,
     val homeLayout: HomeLayout = HomeLayout.THEME,
     val libraryLayout: LibraryLayout = LibraryLayout.THEME,
     val tabBar: TabBarMode = TabBarMode.THEME,

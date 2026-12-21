@@ -267,11 +267,12 @@ private fun MosaicTile(entry: StageEntry, onFocused: () -> Unit, modifier: Modif
                 drawRect(Brush.verticalGradient(listOf(accent.copy(alpha = if (covers.isEmpty()) 0.85f else 0.55f - 0.2f * lift.value), colors.background.copy(alpha = 0.55f), colors.background.copy(alpha = 0.92f))))
             },
         )
-        Box(Modifier.align(Alignment.Center).fillMaxSize(0.46f).graphicsLayer { val s = 1f + 0.1f * lift.value; scaleX = s; scaleY = s; shadowElevation = 12.dp.toPx() * lift.value }, contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp).fillMaxSize(0.4f).graphicsLayer { val s = 1f + 0.1f * lift.value; scaleX = s; scaleY = s; shadowElevation = 12.dp.toPx() * lift.value }, contentAlignment = Alignment.Center) {
             EntryIcon(entry, Modifier.fillMaxSize(), tint = colors.onBackground)
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-            Text(entry.title, style = VelaTheme.typography.headline, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            // Two lines: "Nintendo Game Boy Advance" and "Nintendo 64" must not both end up as "Nintendo …".
+            Text(entry.title, style = VelaTheme.typography.bodyStrong, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(countLine(entry.subtitle), style = VelaTheme.typography.caption, color = colors.muted, maxLines = 1)
         }
     }

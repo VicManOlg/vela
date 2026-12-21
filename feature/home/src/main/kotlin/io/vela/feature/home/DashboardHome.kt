@@ -69,6 +69,7 @@ fun DashboardHome(
         item(key = "play") {
             Column(Modifier.padding(horizontal = VelaTheme.dimens.screenPadding)) {
                 BlockTitle("Play")
+                Spacer(Modifier.height(focusBleed() / 2))
                 Row(Modifier.fillMaxWidth().height(small / VelaTheme.dimens.boxArtAspect * 2 + gap)) {
                     if (hero != null) {
                         val accent = state.platformOf(hero)?.platform?.color() ?: colors.accent
@@ -82,7 +83,8 @@ fun DashboardHome(
                             onFocused = { viewModel.spotlightGame(hero) },
                             modifier = Modifier.fillMaxHeight().focusRequester(autoFocus),
                         )
-                        Spacer(Modifier.width(gap))
+                        // Room for the hero's ring and halo, so it never lies over the first column of tiles.
+                        Spacer(Modifier.width(gap + focusBleed() / 2))
                     }
                     // Two stacked rows of square tiles filling the remaining width.
                     val half = rest.chunked(maxOf(1, (rest.size + 1) / 2)).let { if (it.size < 2) it + List(2 - it.size) { emptyList() } else it }

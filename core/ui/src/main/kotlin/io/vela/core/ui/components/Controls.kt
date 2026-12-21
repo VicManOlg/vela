@@ -199,7 +199,7 @@ fun SwatchPickerDialog(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sounds?.play(UiSound.BACK); onDismiss() },
             contentAlignment = Alignment.CenterEnd,
         ) {
-            GlassPanel(
+            DialogPanel(
                 Modifier
                     .padding(end = VelaTheme.dimens.screenPadding)
                     .panelEntrance()

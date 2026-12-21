@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import io.vela.core.ui.components.FocusScrollMargin
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -480,7 +481,7 @@ private fun SwatchSetting(title: String, description: String, swatches: List<Swa
 private fun ThemeCarousel(themes: List<ThemeSpec>, selectedId: String, onSelect: (String) -> Unit) {
     Column {
         SectionHeader("Theme")
-        LazyRow(
+        FocusScrollMargin { LazyRow(
             Modifier
                 .fillMaxWidth()
                 // Right past the last theme stays put: the nearest thing to the right would be a
@@ -494,7 +495,7 @@ private fun ThemeCarousel(themes: List<ThemeSpec>, selectedId: String, onSelect:
             items(themes, key = { it.id }) { spec ->
                 ThemePreviewCard(spec, selected = spec.id == selectedId, onClick = { onSelect(spec.id) })
             }
-        }
+        } }
     }
 }
 

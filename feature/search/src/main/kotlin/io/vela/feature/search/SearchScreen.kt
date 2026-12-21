@@ -74,6 +74,9 @@ import io.vela.core.ui.components.Pill
 import io.vela.core.ui.components.VelaButton
 import io.vela.core.ui.components.color
 import io.vela.core.ui.components.focusBleed
+import io.vela.core.ui.components.FocusScrollMargin
+import io.vela.core.ui.theme.metaLine
+import androidx.compose.ui.text.style.TextOverflow
 import io.vela.core.ui.input.GamepadButton
 import io.vela.core.ui.input.GamepadHandler
 import io.vela.core.ui.theme.VelaTheme
@@ -95,6 +98,9 @@ data class SearchUiState(
     val platforms: Map<PlatformId, Platform> = emptyMap(),
     val genres: List<String> = emptyList(),
     val searching: Boolean = false,
+    /** Shown while the field is empty, so the page is never blank. */
+    val suggested: List<GameSummary> = emptyList(),
+    val suggestedLabel: String = "",
 )
 
 @OptIn(FlowPreview::class)
@@ -116,8 +122,15 @@ class SearchViewModel @Inject constructor(
         .mapLatest { q -> if (q.isBlank()) emptyList() else games.search(q) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val state: StateFlow<SearchUiState> = combine(query, platformFilter, matches, library.observeAllPlatforms(), genres) { q, p, r, platforms, g ->
-        SearchUiState(q, p, r.filter { p == null || it.platformId == p }, platforms.associate { it.id to it.platform }, g)
+    // What the user most likely came for: the games they were playing; a new library offers its latest arrivals.
+    private val suggestions = combine(games.observeRecentlyPlayed(12), games.observeRecentlyAdded(12)) { played, added ->
+        if (played.isNotEmpty()) "Recently played" to played else "Recently added" to added
+    }
+
+    private val found = combine(query, platformFilter, matches) { q, p, r -> Triple(q, p, r.filter { p == null || it.platformId == p }) }
+
+    val state: StateFlow<SearchUiState> = combine(found, library.observeAllPlatforms(), genres, suggestions) { (q, p, r), platforms, g, s ->
+        SearchUiState(q, p, r, platforms.associate { it.id to it.platform }, g, suggested = s.second, suggestedLabel = s.first)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
     val menu: GameMenuActions = menuController.attach(viewModelScope)
@@ -157,6 +170,11 @@ fun SearchScreen(
     val fieldInteraction = remember { MutableInteractionSource() }
     val memory = rememberFocusMemory()
     val wrapperFocus = rememberAutoFocus(memory = memory)
+
+    val shown = if (query.isBlank()) state.suggested else state.results
+    // Covers carry no title in most themes: the line above the grid names the focused one.
+    var focusedTitle by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(shown) { if (shown.none { it.title == focusedTitle }) focusedTitle = null }
 
     LaunchedEffect(Unit) { onBackgroundArtwork(null, 0xFF7FD7FF) }
     LaunchedEffect(editing) { if (editing) runCatching { fieldFocus.requestFocus() } }
@@ -213,14 +231,25 @@ fun SearchScreen(
                 state.genres.take(8).forEach { genre -> VelaButton(genre, { viewModel.setQuery(genre) }) }
             }
         }
-        if (query.isNotBlank()) {
-            Text(
-                when (state.results.size) { 0 -> "No matches"; 1 -> "1 result"; else -> "${state.results.size} results" },
-                style = VelaTheme.typography.caption,
-                color = colors.muted,
-                modifier = Modifier.padding(horizontal = VelaTheme.dimens.screenPadding, vertical = 6.dp),
-            )
+        val listLabel = when {
+            query.isBlank() -> state.suggestedLabel.takeIf { shown.isNotEmpty() }
+            state.results.isEmpty() -> "No matches"
+            state.results.size == 1 -> "1 result"
+            else -> "${state.results.size} results"
         }
+        if (listLabel != null) {
+            Row(
+                Modifier.padding(horizontal = VelaTheme.dimens.screenPadding).padding(top = 10.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(metaLine(listLabel), style = VelaTheme.typography.overline, color = colors.muted, maxLines = 1)
+                focusedTitle?.let {
+                    Spacer(Modifier.width(20.dp))
+                    Text(it, style = VelaTheme.typography.label, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        FocusScrollMargin {
         LazyVerticalGrid(
             columns = VelaTheme.dimens.gridColumns.let { if (it > 0) GridCells.Fixed(it) else GridCells.Adaptive(VelaTheme.dimens.cardWidth) },
             modifier = Modifier.fillMaxSize().focusRestorer().focusGroup(),
@@ -228,7 +257,7 @@ fun SearchScreen(
             horizontalArrangement = Arrangement.spacedBy(VelaTheme.dimens.railSpacing),
             verticalArrangement = Arrangement.spacedBy(VelaTheme.dimens.railSpacing + 4.dp),
         ) {
-            rememberedItems(memory, state.results, key = { it.id.value }) { game ->
+            rememberedItems(memory, shown, key = { it.id.value }) { game ->
                 val platform = state.platforms[game.platformId]
                 Column {
                     GameCard(
@@ -237,13 +266,17 @@ fun SearchScreen(
                         width = null,
                         onClick = { viewModel.launch(game) },
                         onLongPress = { viewModel.openMenu(game) },
-                        onFocused = { onBackgroundArtwork(game.background ?: game.boxArt, platform?.accentColor ?: 0xFF7FD7FF) },
+                        onFocused = {
+                            focusedTitle = game.title
+                            onBackgroundArtwork(game.background ?: game.boxArt, platform?.accentColor ?: 0xFF7FD7FF)
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(6.dp))
                     Pill(platform?.shortName ?: "Android", tint = platform?.color() ?: Color(0xFF3DDC84))
                 }
             }
+        }
         }
     }
 

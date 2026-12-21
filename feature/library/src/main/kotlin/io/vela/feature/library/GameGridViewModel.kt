@@ -62,7 +62,8 @@ class GameGridViewModel @Inject constructor(
     private val platformId = route.platformId?.let(::PlatformId)
     private val collectionId = route.collectionId?.let(::CollectionId)
 
-    private val sort = MutableStateFlow(GameSort.TITLE)
+    /** Kept in the settings: a list opens in the order the user last chose, not back on Title. */
+    private val sort = MutableStateFlow(settings.loaded.gameSort)
     private val _focused = MutableStateFlow<GameSummary?>(null)
     val focused: StateFlow<GameSummary?> = _focused.asStateFlow()
     fun setFocused(value: GameSummary?) { _focused.value = value }
@@ -121,10 +122,13 @@ class GameGridViewModel @Inject constructor(
 
     fun platformLabel(game: GameSummary): String? = library.platform(game.platformId)?.shortName
 
-    fun setSort(s: GameSort) { sort.value = s }
+    fun setSort(s: GameSort) {
+        sort.value = s
+        viewModelScope.launch { settings.update { it.copy(gameSort = s) } }
+    }
     fun cycleSort() {
         val all = GameSort.entries
-        sort.value = all[(all.indexOf(sort.value) + 1) % all.size]
+        setSort(all[(all.indexOf(sort.value) + 1) % all.size])
     }
 
     fun launch(game: GameSummary) = viewModelScope.launch { actions.launch(game.id) }

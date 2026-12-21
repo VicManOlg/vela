@@ -90,6 +90,11 @@ first, touch supported everywhere. Public repo: https://github.com/VicManOlg/vel
   The details cover takes the system's `boxArtAspect`.
 - Touch-only targets (hints, dialog scrims, tappable labels) get `focusProperties { canFocus = false }`:
   outside touch mode a plain `clickable` becomes focusable and focus disappears into it.
+- A carousel that tracks its own selection (`BookSystems`) follows the finger too: when a dragged
+  scroll settles, the centred item becomes the selection and takes focus. Dialogs use `DialogPanel`
+  (opacity floor `DialogPanelAlpha`), never a bare `GlassPanel`: glass themes let the screen behind
+  show through the text. Home layouts leave room for the hint bar and size their art from the
+  height that is left (`BoxWithConstraints`), so nothing falls off a short screen.
 - Keyboard letter shortcuts (X/Y/Q/E) exist only in debuggable builds.
 
 ## Build, test, install

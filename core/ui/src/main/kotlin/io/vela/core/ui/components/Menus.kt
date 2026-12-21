@@ -122,7 +122,7 @@ fun VelaMenuDialog(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sounds?.play(UiSound.BACK); onDismiss() },
             contentAlignment = Alignment.CenterEnd,
         ) {
-            GlassPanel(
+            DialogPanel(
                 Modifier
                     .padding(end = VelaTheme.dimens.screenPadding)
                     .panelEntrance()
@@ -183,7 +183,7 @@ fun ConfirmDialog(
         BackHandler(onBack = onDismiss)
         GamepadHandler { true }
         Box(Modifier.fillMaxSize().animatedScrim(colors.background.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-            GlassPanel(Modifier.panelEntrance(fromSide = false).widthIn(min = 360.dp, max = 520.dp)) {
+            DialogPanel(Modifier.panelEntrance(fromSide = false).widthIn(min = 360.dp, max = 520.dp)) {
                 Column {
                     Text(title, style = VelaTheme.typography.title, color = colors.onBackground)
                     Spacer(Modifier.height(8.dp))
@@ -219,7 +219,7 @@ fun TextInputDialog(
         BackHandler(onBack = onDismiss)
         GamepadHandler { true }
         Box(Modifier.fillMaxSize().animatedScrim(colors.background.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-            GlassPanel(Modifier.panelEntrance(fromSide = false).widthIn(min = 360.dp, max = 520.dp)) {
+            DialogPanel(Modifier.panelEntrance(fromSide = false).widthIn(min = 360.dp, max = 520.dp)) {
                 Column {
                     Text(title, style = VelaTheme.typography.title, color = colors.onBackground)
                     Spacer(Modifier.height(14.dp))

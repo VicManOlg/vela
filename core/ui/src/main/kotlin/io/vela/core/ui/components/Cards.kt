@@ -189,7 +189,7 @@ fun HeroCard(
         modifier
             .width(width)
             .aspectRatio(VelaTheme.dimens.heroAspect)
-            .velaFocusable(shape, interactionSource, onClick, onLongPress, onFocused, scaleOverride = 1.04f, edge = true)
+            .velaFocusable(shape, interactionSource, onClick, onLongPress, onFocused, scaleOverride = 1.02f, edge = true)
             .clip(shape)
             .background(colors.surface),
     ) {
