@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import io.vela.core.ui.components.focusScrollMarginProvided
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -150,6 +151,8 @@ fun VelaApp(
             LocalDynamicAccent provides if (VelaTheme.effects.dynamicAccent) backdrop.dynamicAccent?.let(::Color) else null,
             LocalHapticsEnabled provides prefs.hapticFeedback,
             LocalControllerLayout provides prefs.controllerLayout,
+            // Every list scrolls far enough to show the focused item's ring and halo, not just its bounds.
+            focusScrollMarginProvided(),
         ) {
             val navController = rememberNavController()
             // Fixed for the life of the NavHost: flipping it when setup completes would rebuild the
@@ -367,7 +370,7 @@ private fun Shell(navController: NavHostController, appViewModel: AppViewModel, 
             hints = when (tab) {
                 ShellTab.HOME -> listOf(ButtonHint(GamepadButton.A, "Play"), ButtonHint(GamepadButton.X, "Menu"), ButtonHint(GamepadButton.L1, "Tabs"))
                 ShellTab.LIBRARY -> listOf(ButtonHint(GamepadButton.A, "Open"), ButtonHint(GamepadButton.L1, "Tabs"))
-                ShellTab.COLLECTIONS -> listOf(ButtonHint(GamepadButton.A, "Open"), ButtonHint(GamepadButton.X, "New"), ButtonHint(GamepadButton.L1, "Tabs"))
+                ShellTab.COLLECTIONS -> listOf(ButtonHint(GamepadButton.A, "Select"), ButtonHint(GamepadButton.X, "New"), ButtonHint(GamepadButton.L1, "Tabs"))
                 ShellTab.SEARCH -> listOf(ButtonHint(GamepadButton.A, "Play"), ButtonHint(GamepadButton.X, "Type"), ButtonHint(GamepadButton.Y, "System"), ButtonHint(GamepadButton.L1, "Tabs"))
                 ShellTab.SETTINGS -> listOf(ButtonHint(GamepadButton.A, "Change"), ButtonHint(GamepadButton.L2, "Pages"), ButtonHint(GamepadButton.L1, "Tabs"))
             },

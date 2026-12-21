@@ -1,6 +1,7 @@
 package io.vela.feature.home
 
 import io.vela.core.ui.components.VelaSprings
+import io.vela.core.ui.components.FocusRoom
 import io.vela.core.ui.theme.metaLine
 import io.vela.core.ui.components.rememberedItemsIndexed
 import io.vela.core.ui.components.rememberedItems
@@ -91,6 +92,7 @@ fun CarouselHome(
             val spacing = VelaTheme.dimens.railSpacing * 1.6f
             val sidePadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp)
             val tilt = if (motion.reduceMotion) 0f else 14f
+            FocusRoom(spacing) {
             LazyRow(
                 state = rowState,
                 flingBehavior = rememberSnapFlingBehavior(rowState),
@@ -125,6 +127,7 @@ fun CarouselHome(
                         },
                     )
                 }
+            }
             }
         }
         // The focused game explained, centred under the shelf.

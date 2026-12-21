@@ -95,6 +95,11 @@ first, touch supported everywhere. Public repo: https://github.com/VicManOlg/vel
   (opacity floor `DialogPanelAlpha`), never a bare `GlassPanel`: glass themes let the screen behind
   show through the text. Home layouts leave room for the hint bar and size their art from the
   height that is left (`BoxWithConstraints`), so nothing falls off a short screen.
+- A focused item never lies over its neighbours: `velaFocusable` caps its scale to the gap it sits
+  in, less the ring (`LocalFocusRoom`; default = a rail with `railSpacing`). Every grid, and every
+  row whose gap is not `railSpacing`, wraps itself in `FocusRoom(horizontal, vertical)`; a grid's
+  vertical room also turns the lift off. `resolveTheme` keeps `railSpacing` wide enough for the
+  ring. The bring-into-view margin (`FocusScrollMargin`) is provided once in `VelaApp` for all lists.
 - Keyboard letter shortcuts (X/Y/Q/E) exist only in debuggable builds.
 
 ## Build, test, install

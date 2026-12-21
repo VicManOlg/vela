@@ -1,5 +1,11 @@
 package io.vela.feature.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
 import io.vela.core.ui.components.pageEntrance
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.withFrameNanos
@@ -128,7 +134,8 @@ fun SettingsScreen(
                         modifier = Modifier.focusRequester(sectionFocus.getValue(s)),
                         title = s.title,
                         description = s.summary,
-                        value = if (s == section) "•" else null,
+                        // The mark keeps its place on every row, so the text never re-wraps as the selection moves.
+                        trailing = { Box(Modifier.size(8.dp).clip(CircleShape).background(if (s == section) VelaTheme.colors.accent else Color.Transparent)) },
                         onClick = { viewModel.selectSection(s) },
                         onFocused = { viewModel.selectSection(s) },
                     )

@@ -1,6 +1,7 @@
 package io.vela.feature.library
 
 import io.vela.core.ui.theme.metaLine
+import io.vela.core.ui.components.FocusRoom
 import io.vela.core.ui.components.rememberedItemsIndexed
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -232,6 +233,7 @@ private fun ShowcaseRow(
         val bleed = focusBleed() * 1.4f
         val cardHeight = (maxHeight - bleed * 2 - 24.dp).coerceIn(150.dp, 360.dp)
         val cardWidth = cardHeight * 0.74f
+        FocusRoom(VelaTheme.dimens.railSpacing * 1.4f) {
         LazyRow(
             state = rowState,
             modifier = Modifier
@@ -279,6 +281,7 @@ private fun ShowcaseRow(
                 )
             }
         }
+        }
     }
 }
 
@@ -301,6 +304,7 @@ private fun TileGrid(
     val colors = VelaTheme.colors
     val memory = rememberFocusMemory()
     val autoFocus = rememberAutoFocus(keys = arrayOf(platforms.isNotEmpty()), memory = memory)
+    FocusRoom(VelaTheme.dimens.railSpacing, VelaTheme.dimens.railSpacing) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(VelaTheme.dimens.cardWidth * 1.35f),
         modifier = Modifier.fillMaxSize().focusRequester(autoFocus).focusRestorer().focusGroup(),
@@ -348,5 +352,6 @@ private fun TileGrid(
                 modifier = Modifier.fillMaxWidth().staggeredEntrance(platforms.size + 2, clock),
             )
         }
+    }
     }
 }

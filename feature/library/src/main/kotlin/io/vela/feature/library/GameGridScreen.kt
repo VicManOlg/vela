@@ -1,6 +1,7 @@
 package io.vela.feature.library
 
 import androidx.compose.runtime.CompositionLocalProvider
+import io.vela.core.ui.components.FocusRoom
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -11,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.width
 import io.vela.core.ui.components.VelaSprings
 import io.vela.core.ui.components.FocusScrollMargin
+import io.vela.core.ui.components.minFocusGap
 import io.vela.core.ui.theme.LocalVelaTheme
 import io.vela.core.ui.components.rememberBackdropPrefetch
 import androidx.compose.ui.focus.focusProperties
@@ -211,13 +213,14 @@ private fun GridContent(items: LazyPagingItems<GameSummary>, accent: Color, call
     val clock = rememberEntranceClock()
     val columnsSetting = VelaTheme.dimens.gridColumns
     val cardWidth: Dp = if (compact) VelaTheme.dimens.cardWidth * 0.68f else VelaTheme.dimens.cardWidth
-    val spacing = if (compact) VelaTheme.dimens.railSpacing * 0.6f else VelaTheme.dimens.railSpacing
+    val spacing = if (compact) maxOf(VelaTheme.dimens.railSpacing * 0.6f, minFocusGap()) else VelaTheme.dimens.railSpacing
     val bleed = focusBleed()
     val memory = rememberFocusMemory()
     val autoFocus = rememberAutoFocus(keys = arrayOf(items.itemCount > 0), memory = memory)
     val prefetch = rememberBackdropPrefetch()
     // The focused cover's ring and glow stay clear of the header above and the hints below.
     FocusScrollMargin {
+    FocusRoom(spacing, spacing + 4.dp) {
     LazyVerticalGrid(
         state = gridState,
         columns = when {
@@ -252,6 +255,7 @@ private fun GridContent(items: LazyPagingItems<GameSummary>, accent: Color, call
                 modifier = Modifier.fillMaxWidth().staggeredEntrance(index, clock),
             )
         }
+    }
     }
     }
 }
@@ -339,6 +343,7 @@ private fun ShowcaseContent(
             // Symmetric padding lets the first and last cover reach the centre.
             val sidePadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp)
             val tilt = if (motion.reduceMotion) 0f else 16f
+            FocusRoom(spacing) {
             LazyRow(
                 state = rowState,
                 flingBehavior = rememberSnapFlingBehavior(rowState),
@@ -377,6 +382,7 @@ private fun ShowcaseContent(
                         },
                     )
                 }
+            }
             }
         }
         Column(

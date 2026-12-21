@@ -1,6 +1,7 @@
 package io.vela.feature.library
 
 import io.vela.core.ui.components.VelaSprings
+import io.vela.core.ui.components.FocusRoom
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
@@ -204,7 +205,10 @@ internal fun WallContent(items: LazyPagingItems<GameSummary>, accent: Color, cal
     val memory = rememberFocusMemory()
     val autoFocus = rememberAutoFocus(keys = arrayOf(items.itemCount > 0), memory = memory)
     val clock = rememberEntranceClock()
-    val columns = (VelaTheme.dimens.gridColumns + 1).coerceIn(5, 12)
+    // A short list fills the width with bigger tiles instead of huddling in a corner.
+    val columns = (VelaTheme.dimens.gridColumns + 1).coerceIn(5, 12).coerceAtMost(maxOf(5, items.itemCount))
+    // A wall has no gaps: the focused tile keeps its place and is marked by the ring alone.
+    FocusRoom(0.dp, 0.dp) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize().focusRequester(autoFocus).focusRestorer().focusGroup(),
@@ -214,6 +218,7 @@ internal fun WallContent(items: LazyPagingItems<GameSummary>, accent: Color, cal
             val game = items[index] ?: return@rememberedItems
             WallTile(game, accent, callbacks, tileAspect, Modifier.staggeredEntrance(index, clock))
         }
+    }
     }
 }
 

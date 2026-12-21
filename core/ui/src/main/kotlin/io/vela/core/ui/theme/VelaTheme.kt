@@ -230,7 +230,9 @@ fun resolveTheme(spec: ThemeSpec, uiScale: Float = 1f, reduceMotion: Boolean = f
         cardWidth = (l.cardWidth * s).dp,
         boxArtAspect = l.boxArtAspect,
         heroAspect = l.heroAspect,
-        railSpacing = (l.railSpacing * s).dp,
+        // Never tighter than the focus ring needs: a ring drawn outside the artwork has to fit in
+        // the gap, with room left for the focused item to grow.
+        railSpacing = maxOf(l.railSpacing * s, if (sh.focusRingGap > 0f) sh.focusRingGap + sh.focusBorderWidth + 8f else 0f).dp,
         sectionSpacing = (l.sectionSpacing * s).dp,
         screenPadding = (l.screenPadding * s).dp,
         gridColumns = l.gridColumns,

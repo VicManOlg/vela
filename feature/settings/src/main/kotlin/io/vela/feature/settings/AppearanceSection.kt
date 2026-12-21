@@ -1,6 +1,7 @@
 package io.vela.feature.settings
 
 import androidx.compose.ui.focus.FocusDirection
+import io.vela.core.ui.components.FocusRoom
 import androidx.compose.ui.focus.focusProperties
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -481,6 +482,7 @@ private fun SwatchSetting(title: String, description: String, swatches: List<Swa
 private fun ThemeCarousel(themes: List<ThemeSpec>, selectedId: String, onSelect: (String) -> Unit) {
     Column {
         SectionHeader("Theme")
+        FocusRoom(12.dp) {
         FocusScrollMargin { LazyRow(
             Modifier
                 .fillMaxWidth()
@@ -495,6 +497,7 @@ private fun ThemeCarousel(themes: List<ThemeSpec>, selectedId: String, onSelect:
             items(themes, key = { it.id }) { spec ->
                 ThemePreviewCard(spec, selected = spec.id == selectedId, onClick = { onSelect(spec.id) })
             }
+        }
         } }
     }
 }

@@ -1,6 +1,7 @@
 package io.vela.feature.search
 
 import io.vela.core.ui.components.rememberedItems
+import io.vela.core.ui.components.FocusRoom
 import io.vela.core.ui.components.rememberFocusMemory
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.Flow
@@ -250,6 +251,7 @@ fun SearchScreen(
             }
         }
         FocusScrollMargin {
+        FocusRoom(VelaTheme.dimens.railSpacing, VelaTheme.dimens.railSpacing + 4.dp) {
         LazyVerticalGrid(
             columns = VelaTheme.dimens.gridColumns.let { if (it > 0) GridCells.Fixed(it) else GridCells.Adaptive(VelaTheme.dimens.cardWidth) },
             modifier = Modifier.fillMaxSize().focusRestorer().focusGroup(),
@@ -276,6 +278,7 @@ fun SearchScreen(
                     Pill(platform?.shortName ?: "Android", tint = platform?.color() ?: Color(0xFF3DDC84))
                 }
             }
+        }
         }
         }
     }

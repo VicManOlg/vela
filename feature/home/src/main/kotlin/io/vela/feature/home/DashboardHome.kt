@@ -1,6 +1,7 @@
 package io.vela.feature.home
 
 import io.vela.core.ui.components.rememberedItems
+import io.vela.core.ui.components.FocusRoom
 import io.vela.core.ui.components.rememberFocusMemory
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +89,7 @@ fun DashboardHome(
                     }
                     // Two stacked rows of square tiles filling the remaining width.
                     val half = rest.chunked(maxOf(1, (rest.size + 1) / 2)).let { if (it.size < 2) it + List(2 - it.size) { emptyList() } else it }
+                    FocusRoom(gap, gap) {
                     Column(Modifier.weight(1f).fillMaxHeight().focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(gap)) {
                         half.take(2).forEach { row ->
                             LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -104,6 +106,7 @@ fun DashboardHome(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

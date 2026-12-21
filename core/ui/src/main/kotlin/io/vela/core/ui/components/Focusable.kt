@@ -59,6 +59,7 @@ import kotlin.math.max
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 
 /** Settings > Controller > Vibration: a short tick on confirm. */
 val LocalHapticsEnabled = staticCompositionLocalOf { false }
@@ -109,8 +110,14 @@ fun Modifier.velaFocusable(
             sweep.snapTo(1f)
         }
     }
-    val lifts = edge && !motion.reduceMotion
     val density = LocalDensity.current
+    // How far this item may grow before it touches a neighbour: the gap of the list it sits in.
+    val room = LocalFocusRoom.current
+    val roomX = with(density) { (room?.horizontal ?: VelaTheme.dimens.railSpacing).toPx() }
+    val roomY = room?.vertical?.let { with(density) { it.toPx() } }
+    val clearPx = with(density) { 2.dp.toPx() }
+    // In a grid the row above is as close as the covers beside: no lift there.
+    val lifts = edge && !motion.reduceMotion && roomY == null
     val ringWidthPx = with(density) { shapes.focusBorderWidth.toPx() }
     val ringGapPx = with(density) { shapes.focusRingGap.toPx() }
     val edgeWidthPx = with(density) { 1.dp.toPx() }
@@ -163,7 +170,12 @@ fun Modifier.velaFocusable(
             },
         )
         .graphicsLayer {
-            val s = scale.value
+            // The ring sits outside artwork; whatever is left of the gap is all the scale may take,
+            // so a focused item never lies over the ones beside it, whatever its size or the zoom.
+            val ringOut = if (edge && ringGapPx > 0f) ringGapPx + ringWidthPx else 0f
+            var cap = 1f + 2f * (roomX - ringOut - clearPx).coerceAtLeast(0f) / size.width.coerceAtLeast(1f)
+            if (roomY != null) cap = minOf(cap, 1f + 2f * (roomY - ringOut - clearPx).coerceAtLeast(0f) / size.height.coerceAtLeast(1f))
+            val s = minOf(scale.value, cap)
             scaleX = s
             scaleY = s
             // Artwork rises as it grows, as if picked up from the shelf.
@@ -288,6 +300,28 @@ fun Modifier.focusScale(focused: Boolean, durationMs: Int, scale: Float): Modifi
     graphicsLayer { scaleX = s.value; scaleY = s.value }
 }
 
+/**
+ * The gap between an item and its neighbours, which bounds how much the focused one grows.
+ * [vertical] is null in a single row (the rail's own padding is the room there).
+ */
+@Stable
+data class FocusRoomSpec(val horizontal: Dp, val vertical: Dp? = null)
+
+/** Null means "a rail with the theme's spacing". */
+val LocalFocusRoom = compositionLocalOf<FocusRoomSpec?> { null }
+
+/** Lists whose gap is not the theme's rail spacing, and every grid, say how much room there is. */
+@Composable
+fun FocusRoom(horizontal: Dp, vertical: Dp? = null, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalFocusRoom provides FocusRoomSpec(horizontal, vertical), content = content)
+
+/** The smallest gap in which the focus ring fits between two items. */
+@Composable
+fun minFocusGap(): Dp {
+    val shapes = VelaTheme.shapes
+    return if (shapes.focusRingGap.value > 0f) shapes.focusRingGap + shapes.focusBorderWidth + 4.dp else 4.dp
+}
+
 /** Spacing that keeps a scaled card from being clipped by its rail. */
 @Composable
 fun focusBleed(): Dp {
@@ -310,8 +344,20 @@ fun focusBleed(): Dp {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FocusScrollMargin(margin: Dp = focusBleed(), content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberFocusScrollSpec(margin), content = content)
+}
+
+/** [FocusScrollMargin] as a provided value: the app sets it once, for every list on every screen. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun focusScrollMarginProvided(): androidx.compose.runtime.ProvidedValue<*> = LocalBringIntoViewSpec provides rememberFocusScrollSpec()
+
+/** The spec behind [FocusScrollMargin]. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun rememberFocusScrollSpec(margin: Dp = focusBleed()): BringIntoViewSpec {
     val marginPx = with(LocalDensity.current) { margin.toPx() }
-    val spec = remember(marginPx) {
+    return remember(marginPx) {
         object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                 val leading = offset - marginPx
@@ -330,7 +376,6 @@ fun FocusScrollMargin(margin: Dp = focusBleed(), content: @Composable () -> Unit
             }
         }
     }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
 }
 
 /**

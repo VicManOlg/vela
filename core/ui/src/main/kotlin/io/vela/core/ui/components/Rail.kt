@@ -1,6 +1,7 @@
 package io.vela.core.ui.components
 
 import androidx.compose.foundation.focusGroup
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,6 +86,7 @@ fun Rail(
             }
             Spacer(Modifier.height(8.dp))
         }
+        FocusRoom(spacing ?: dimens.railSpacing) {
         LazyRow(
             state = state,
             modifier = Modifier
@@ -96,5 +98,6 @@ fun Rail(
             horizontalArrangement = Arrangement.spacedBy(spacing ?: dimens.railSpacing),
             content = content,
         )
+        }
     }
 }

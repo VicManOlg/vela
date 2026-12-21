@@ -1,6 +1,7 @@
 package io.vela.feature.library
 
 import io.vela.core.ui.components.sharedCover
+import io.vela.core.ui.components.FocusRoom
 import io.vela.core.ui.components.VelaSprings
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
@@ -155,6 +156,7 @@ internal fun BookSystems(entries: List<StageEntry>, initialIndex: Int, clock: Lo
             val cardWidth = (cardHeight * 1.6f).coerceAtMost(maxWidth * 0.62f)
             val spacing = VelaTheme.dimens.railSpacing * 1.5f
             val sidePadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp)
+            FocusRoom(spacing) {
             LazyRow(
                 state = rowState,
                 flingBehavior = rememberSnapFlingBehavior(rowState),
@@ -186,6 +188,7 @@ internal fun BookSystems(entries: List<StageEntry>, initialIndex: Int, clock: Lo
                             },
                     )
                 }
+            }
             }
         }
     }

@@ -1,6 +1,7 @@
 package io.vela.feature.library
 
 import androidx.compose.animation.ExitTransition
+import io.vela.core.ui.components.FocusRoom
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.snap
 import io.vela.core.ui.components.VelaSprings
@@ -219,6 +220,7 @@ internal fun WheelSystems(entries: List<StageEntry>, initialIndex: Int, clock: L
 internal fun MosaicSystems(entries: List<StageEntry>, clock: Long, onSpot: (Spot) -> Unit, modifier: Modifier = Modifier) {
     val memory = rememberFocusMemory()
     val autoFocus = rememberAutoFocus(keys = arrayOf(entries.size), memory = memory)
+    FocusRoom(VelaTheme.dimens.railSpacing, VelaTheme.dimens.railSpacing) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(VelaTheme.dimens.cardWidth * 1.15f),
         modifier = modifier.fillMaxSize().focusRequester(autoFocus).focusRestorer().focusGroup(),
@@ -229,6 +231,7 @@ internal fun MosaicSystems(entries: List<StageEntry>, clock: Long, onSpot: (Spot
         rememberedItemsIndexed(memory, entries, key = { _, e -> e.key }) { index, entry ->
             MosaicTile(entry, onFocused = { onSpot(entry.spot()) }, modifier = Modifier.fillMaxWidth().staggeredEntrance(index, clock))
         }
+    }
     }
 }
 

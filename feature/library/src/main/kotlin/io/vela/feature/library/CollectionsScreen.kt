@@ -1,6 +1,7 @@
 package io.vela.feature.library
 
 import io.vela.core.ui.components.rememberedItems
+import io.vela.core.ui.components.FocusRoom
 import io.vela.core.ui.components.rememberFocusMemory
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -110,6 +111,7 @@ fun CollectionsScreen(
             )
         } else {
             val autoFocus = rememberAutoFocus(memory = memory)
+            FocusRoom(VelaTheme.dimens.railSpacing, VelaTheme.dimens.railSpacing) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(VelaTheme.dimens.cardWidth * 1.6f),
                 modifier = Modifier.fillMaxSize().focusRequester(autoFocus).focusRestorer().focusGroup(),
@@ -134,6 +136,7 @@ fun CollectionsScreen(
                         VelaButton("New collection", { creating = true })
                     }
                 }
+            }
             }
         }
     }
